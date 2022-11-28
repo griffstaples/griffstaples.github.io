@@ -27,8 +27,8 @@ interface Props {
   children: React.ReactNode;
 }
 
-const Button: React.FC<Props> = ({ onClick, children }) => {
+const SeeMoreButton: React.FC<Props> = ({ onClick, children }) => {
   return <StyledButton onClick={onClick}>{children}</StyledButton>;
 };
 
-export default Button;
+export default SeeMoreButton;
