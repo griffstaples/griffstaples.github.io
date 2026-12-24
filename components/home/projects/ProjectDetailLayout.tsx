@@ -310,6 +310,7 @@ const MediaItem: React.FC<{ media: ProjectMedia }> = ({ media }) => (
         height={media.height}
         alt={media.alt}
         src={media.src}
+        loading="lazy"
       />
     )}
     {media.type === "video" && (
@@ -319,6 +320,12 @@ const MediaItem: React.FC<{ media: ProjectMedia }> = ({ media }) => (
         height={media.height}
         poster={media.poster}
         controls
+        // Short clips play silently on a loop, like an animated figure.
+        autoPlay={media.loop}
+        loop={media.loop}
+        muted={media.loop}
+        playsInline
+        preload="metadata"
       />
     )}
     {media.caption && <Caption>{media.caption}</Caption>}

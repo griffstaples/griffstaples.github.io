@@ -13,7 +13,6 @@ const ContactsContentContainer = styled.div``;
 const ContactForm = styled.form`
   display: flex;
   flex-direction: column;
-  max-width: 420px;
 `;
 
 const InputContainer = styled.div`
