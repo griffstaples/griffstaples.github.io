@@ -11,6 +11,7 @@ const StyledButton = styled.button`
   font-family: ${sourceCodePro.style.fontFamily};
   font-size: 13px;
   letter-spacing: 0.03em;
+  cursor: pointer;
 `;
 
 const StyledPrimaryButton = styled(StyledButton)`

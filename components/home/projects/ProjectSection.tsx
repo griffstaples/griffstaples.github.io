@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { Colours } from "styles/Colours";
 import { sourceCodePro } from "styles/Fonts";
 import { PROJECTS } from "data/projects";
+import { ProjectThumbnail } from "components/global/ProjectThumbnail";
 
 const ProjectsContainer = styled.div`
   padding: 0 16px 16px;
@@ -17,63 +18,55 @@ const SectionLabel = styled.div`
   margin-bottom: 18px;
 `;
 
-const TableScroll = styled.div`
-  overflow-x: auto;
+const List = styled.div`
+  display: flex;
+  flex-direction: column;
 `;
 
-const Table = styled.table`
-  width: 100%;
-  min-width: 560px;
-  border-collapse: collapse;
-`;
-
-const Th = styled.th`
-  text-align: left;
-  font-family: ${sourceCodePro.style.fontFamily};
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: ${Colours.TextDim};
-  padding: 0 16px 12px 0;
-  border-bottom: 1px solid ${Colours.GunMetalBlue};
-`;
-
-const Td = styled.td`
-  padding: 16px 16px 16px 0;
-  border-bottom: 1px solid ${Colours.GunMetalBlue};
-  font-size: 14px;
-  color: ${Colours.TextMuted};
-  vertical-align: top;
-`;
-
-const ProjectName = styled(Td)`
-  color: ${Colours.TextRegular};
-  font-weight: 600;
-  white-space: nowrap;
-`;
-
-const StackCell = styled(Td)`
-  font-family: ${sourceCodePro.style.fontFamily};
-  font-size: 12px;
-  color: ${Colours.NeonBlue};
-  line-height: 1.7;
-  width: 30%;
-`;
-
-const LinkCell = styled(Td)`
-  text-align: right;
-  white-space: nowrap;
-`;
-
-const ViewLink = styled(Link)`
-  font-family: ${sourceCodePro.style.fontFamily};
-  font-size: 12px;
-  color: ${Colours.TextDim};
+const Row = styled(Link)`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 0;
+  border-top: 1px solid ${Colours.GunMetalBlue};
   text-decoration: none;
+  color: inherit;
+  transition: opacity 0.15s ease;
+
+  &:last-child {
+    border-bottom: 1px solid ${Colours.GunMetalBlue};
+  }
 
   &:hover {
-    color: ${Colours.NeonBlue};
+    opacity: 0.72;
   }
+`;
+
+const RowText = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+`;
+
+const RowTitle = styled.div`
+  font-size: 14px;
+  font-weight: 600;
+  color: ${Colours.TextRegular};
+`;
+
+const RowResult = styled.div`
+  font-size: 13px;
+  line-height: 1.5;
+  color: ${Colours.TextMuted};
+`;
+
+const RowArrow = styled.span`
+  font-family: ${sourceCodePro.style.fontFamily};
+  font-size: 12px;
+  color: ${Colours.TextDim};
+  flex-shrink: 0;
 `;
 
 const SeeAllRow = styled.div`
@@ -99,30 +92,18 @@ const ProjectsSection: React.FC = () => {
   return (
     <ProjectsContainer>
       <SectionLabel id="project-title">Featured field work</SectionLabel>
-      <TableScroll>
-        <Table>
-          <thead>
-            <tr>
-              <Th>Project</Th>
-              <Th>Result</Th>
-              <Th>Stack</Th>
-              <Th aria-hidden />
-            </tr>
-          </thead>
-          <tbody>
-            {featured.map((project) => (
-              <tr key={project.slug}>
-                <ProjectName>{project.shortTitle ?? project.title}</ProjectName>
-                <Td>{project.result ?? project.teaser}</Td>
-                <StackCell>{project.stack.slice(0, 3).join(" · ")}</StackCell>
-                <LinkCell>
-                  <ViewLink href={`/projects/${project.slug}`}>view →</ViewLink>
-                </LinkCell>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-      </TableScroll>
+      <List>
+        {featured.map((project) => (
+          <Row key={project.slug} href={`/projects/${project.slug}`}>
+            <ProjectThumbnail project={project} size={44} />
+            <RowText>
+              <RowTitle>{project.shortTitle ?? project.title}</RowTitle>
+              <RowResult>{project.result ?? project.teaser}</RowResult>
+            </RowText>
+            <RowArrow>→</RowArrow>
+          </Row>
+        ))}
+      </List>
       <SeeAllRow>
         <SeeAllLink href="/projects">See all projects →</SeeAllLink>
       </SeeAllRow>

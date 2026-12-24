@@ -8,6 +8,7 @@ import { PROJECTS, CATEGORY_LABELS } from "data/projects";
 import type { ProjectCategory } from "data/projects";
 import Footer from "components/home/Footer";
 import { MenuIcon, GithubIcon, LinkedInIcon } from "components/global/Attributions";
+import { ProjectThumbnail } from "components/global/ProjectThumbnail";
 
 const Page = styled.div`
   background-image: linear-gradient(
@@ -78,20 +79,29 @@ const CATEGORY_ORDER: ProjectCategory[] = ["field", "research", "software"];
 const Row = styled(Link)`
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
   gap: 16px;
   padding: 20px 0;
   border-top: 1px solid ${Colours.GunMetalBlue};
   text-decoration: none;
   color: inherit;
+  transition: opacity 0.15s ease;
 
   &:last-child {
     border-bottom: 1px solid ${Colours.GunMetalBlue};
   }
 
-  &:hover h3 {
-    color: ${Colours.NeonBlue};
+  &:hover {
+    opacity: 0.72;
   }
+`;
+
+const RowMain = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
 `;
 
 const RowLeft = styled.div`
@@ -144,10 +154,13 @@ export default function ProjectsIndex() {
                 <List>
                   {projects.map((project) => (
                     <Row key={project.slug} href={`/projects/${project.slug}`}>
-                      <RowLeft>
-                        <RowTitle>{project.title}</RowTitle>
-                        <RowTeaser>{project.teaser}</RowTeaser>
-                      </RowLeft>
+                      <RowMain>
+                        <ProjectThumbnail project={project} />
+                        <RowLeft>
+                          <RowTitle>{project.title}</RowTitle>
+                          <RowTeaser>{project.teaser}</RowTeaser>
+                        </RowLeft>
+                      </RowMain>
                       <RowRight>
                         {project.period && <RowStatus>{project.period}</RowStatus>}
                         <RowStatus>{project.status}</RowStatus>

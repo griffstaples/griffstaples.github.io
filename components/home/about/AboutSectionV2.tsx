@@ -59,7 +59,6 @@ const DescriptionText = styled.p`
   font-size: 15.5px;
   line-height: 1.7;
   color: ${Colours.TextMuted};
-  max-width: 62ch;
 
   &:last-child {
     margin-bottom: 0;
@@ -96,9 +95,14 @@ const LinkRow = styled(Link)`
   border-bottom: 1px solid ${Colours.GunMetalBlue};
   text-decoration: none;
   color: inherit;
+  transition: opacity 0.15s ease;
 
   &:first-child {
     border-top: 1px solid ${Colours.GunMetalBlue};
+  }
+
+  &:hover {
+    opacity: 0.72;
   }
 
   &:hover .arrow {
