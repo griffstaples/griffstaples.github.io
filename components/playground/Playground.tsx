@@ -298,7 +298,7 @@ const Specs = styled.div`
 
 // ───────────────────────── Component ─────────────────────────
 
-const DEFAULT_CONFIG: ControllerConfig = { id: "pid", kp: 1.6, kd: 0.9 };
+const DEFAULT_CONFIG: ControllerConfig = { id: "teleop", kp: 1.6, kd: 0.6 };
 const NO_INPUT: TeleopInput = { up: false, down: false, left: false, right: false };
 
 const KEYMAP: Record<string, keyof TeleopInput> = {
