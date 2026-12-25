@@ -1,6 +1,8 @@
 // Shared types for the interactive landing page ("the playground").
 
-export type Phase = "landing" | "build" | "control" | "run" | "complete";
+// "explore" is the optional free roam after the debrief: find the mystery
+// pinger in the rock field. "lost" is what happens if the kraken gets you.
+export type Phase = "landing" | "build" | "control" | "run" | "complete" | "explore" | "lost";
 
 // Every robot component is both a node on the wiring board and a part of
 // the 3D vehicle, so they share one id.
@@ -71,6 +73,17 @@ export interface Telemetry {
   pingStrength: number;
   pingBin: number;
   pingBearing: number;
+  // The mystery pinger sweeps (chirps) instead of holding one tone.
+  pingChirp: boolean;
+  ghost: boolean;
+  // Strength of the mystery pinger heard faintly during the mission.
+  secretPing: number;
+  secret: SecretTelemetry | null;
+}
+
+export interface SecretTelemetry {
+  kraken: { x: number; z: number; mode: "roam" | "alert" | "chase" | "return" | "dive"; dist: number };
+  found: boolean;
 }
 
 export interface MissionStats {
@@ -83,4 +96,6 @@ export interface MissionStats {
 export type WorldEvent =
   | { type: "station"; index: number }
   | { type: "complete"; stats: MissionStats }
+  | { type: "treasure" }
+  | { type: "destroyed" }
   | { type: "log"; text: string; level?: "info" | "ok" | "warn" };

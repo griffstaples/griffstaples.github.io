@@ -259,10 +259,9 @@ export const BuildStep: React.FC<BuildStepProps> = ({
       <Kicker>Step 01 / 03 · Wire it up</Kicker>
       <Title>Build the robot</Title>
       <Lede>
-        This is the electrical architecture of a small autonomous survey boat,
-        not far from the ones I build and deploy. Drag from one port to another
-        to run a wire (or tap two ports). Get one wrong and I&apos;ll tell you
-        why. You might let out some magic smoke.
+        A small autonomous survey boat, close to the ones I build. Drag (or
+        tap) from port to port to run a wire. Get one wrong and you&apos;ll
+        find out why.
       </Lede>
       <Legend>
         <span style={{ "--c": POWER_COLOUR } as React.CSSProperties}>power</span>
@@ -365,13 +364,6 @@ const Card = styled.button<{ $selected: boolean; $warn?: boolean }>`
     line-height: 1.5;
     color: ${Colours.TextMuted};
   }
-  small {
-    display: block;
-    font-family: ${mono};
-    font-size: 11px;
-    line-height: 1.5;
-    color: ${Colours.TextDim};
-  }
 `;
 
 const Tag = styled.span<{ $warn?: boolean }>`
@@ -443,7 +435,7 @@ interface ControlStepProps {
 }
 
 export const PID_PRESETS: Array<{ name: string; kp: number; kd: number }> = [
-  { name: "Tuned", kp: 1.6, kd: 0.6 },
+  { name: "Tuned", kp: 2.4, kd: 0.8 },
   { name: "Twitchy", kp: 4.5, kd: 0 },
   { name: "Sluggish", kp: 0.5, kd: 1.4 },
 ];
@@ -452,16 +444,9 @@ export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBa
   <StepPanel>
     <Kicker>Step 02 / 03 · Autonomy</Kicker>
     <Title>Pick a controller</Title>
-    <Lede>
-      The wiring&apos;s done and the system check passed. Now decide how the
-      boat steers. The mission is to survey five buoys, and each one is
-      something I&apos;ve built.
-    </Lede>
+    <Lede>Decide how the boat steers. Each of the five buoys is a project of mine.</Lede>
     <MissionBrief>
-      <b>Mission:</b> 5 stations · ≈150 m · steady cross-current
-      <br />
-      <b>Sensors:</b> GPS + IMU for navigation, hydrophone for the acoustic
-      pingers, camera for the buoys
+      <b>Mission:</b> 5 buoys · ≈150 m · cross-current
     </MissionBrief>
     <CardGrid role="radiogroup" aria-label="Controller">
       {CONTROLLERS.map((c) => (
@@ -476,7 +461,6 @@ export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBa
           <Tag $warn={c.id === "bangbang"}>{c.tag}</Tag>
           <h3>{c.name}</h3>
           <p>{c.blurb}</p>
-          <small>{c.tradeoff}</small>
         </Card>
       ))}
     </CardGrid>

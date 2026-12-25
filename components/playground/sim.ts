@@ -31,7 +31,7 @@ export interface Command {
 export const BOAT = {
   accel: 15.0, // m/s² at full surge
   reverseFactor: 0.6,
-  dragU: 1.0, // 1/s → top speed accel/dragU ≈ 7.2 m/s
+  dragU: 1.0, // 1/s → top speed accel/dragU = 15 m/s; coasts ≈ u/dragU metres
   turnDrag: 0.1, // extra surge drag while turning hard
   yawGain: 8.0, // rad/s² at full differential thrust
   dragR: 2.2, // 1/s → max yaw rate ≈ 3.6 rad/s, settles in ~0.5 s
@@ -117,7 +117,18 @@ export const crossTrack = (s: BoatState, leg: Leg) => {
   return ((s.x - leg.from.x) * dz - (s.z - leg.from.z) * dx) / len;
 };
 
-const approachScale = (dist: number) => clamp(dist / 12 + 0.15, 0.15, 1);
+// Approach speed profile. With the thrust cut, the hull coasts about
+// u / dragU metres, so the target speed falls off with distance to go and
+// the boat arrives at a crawl instead of sailing past the buoy.
+export const APPROACH = { gain: 0.6, crawl: 1.0 }; // (m/s per m), m/s
+
+// Surge command that tracks the approach speed: a feedforward for the
+// speed drag balances, plus a correction that brakes with reverse thrust
+// when coming in too fast. `cap` (0..1) scales the cruise speed.
+const approachSurge = (s: BoatState, dist: number, cap = 1) => {
+  const vDes = Math.min(TOP_SPEED * cap, APPROACH.crawl + dist * APPROACH.gain);
+  return clamp((vDes * BOAT.dragU) / BOAT.accel + 0.25 * (vDes - s.u), -0.6, 1);
+};
 
 const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
   const dx = leg.to.x - s.x;
@@ -125,7 +136,8 @@ const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
   const dist = Math.hypot(dx, dz);
   const e = wrapAngle(Math.atan2(dx, dz) - s.psi);
   const yaw = clamp(cfg.kp * e - cfg.kd * s.r, -1, 1);
-  const surge = clamp(Math.cos(e), 0, 1) * approachScale(dist);
+  // Slow down while the bow is still swinging round onto the waypoint.
+  const surge = approachSurge(s, dist, clamp(Math.cos(e), 0, 1));
   return { surge, yaw };
 };
 
@@ -159,8 +171,7 @@ const pursuitCommand = (s: BoatState, leg: Leg): Command => {
   const yaw = clamp(feedForward + 1.4 * (rDes - s.r), -1, 1);
 
   const dist = Math.hypot(leg.to.x - s.x, leg.to.z - s.z);
-  const surge =
-    Math.abs(alpha) > Math.PI / 2 ? 0.15 : 0.9 * approachScale(dist);
+  const surge = Math.abs(alpha) > Math.PI / 2 ? 0.15 : approachSurge(s, dist, 0.9);
   return { surge, yaw };
 };
 
@@ -192,7 +203,8 @@ export const autoCommand = (
       const c = pidCommand(s, leg, { id: "pid", kp: 1.4, kd: 0.9 });
       return { surge: Math.min(c.surge, 0.3), yaw: c.yaw };
     }
-    return { surge: 0, yaw: clamp(-0.8 * s.r, -1, 1) };
+    // On station: brake to a stop and damp out any rotation.
+    return { surge: clamp(-0.15 * s.u, -0.5, 0), yaw: clamp(-0.8 * s.r, -1, 1) };
   }
   switch (cfg.id) {
     case "pursuit":

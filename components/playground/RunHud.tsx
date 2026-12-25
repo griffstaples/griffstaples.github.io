@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import styled from "styled-components";
+import styled, { keyframes } from "styled-components";
 import { Colours } from "styles/Colours";
 import { Breakpoints } from "styles/Breakpoints";
-import { CONTROLLERS, LINKS, Station } from "./content";
-import { ControllerConfig, ControllerId, Telemetry, TeleopInput } from "./types";
+import { CONTROLLERS, DEATH, LINKS, SECRET, Station } from "./content";
+import { COVE, ROCKS, SECRET_BIN, SECRET_KHZ } from "./secret";
+import { ControllerConfig, ControllerId, SecretTelemetry, Telemetry, TeleopInput } from "./types";
 import type { World } from "./World";
 import { LogConsole, LogLine, PID_PRESETS } from "./Steps";
 import {
+  GhostButton,
   GhostLink,
   Kicker,
   OK_COLOUR,
@@ -192,14 +194,37 @@ const Segmented = styled.div`
 
 // ───────────────────────── Minimap ─────────────────────────
 
-const MAP = { xMin: -32, xMax: 62, zMin: -10, zMax: 104 };
+interface MapBounds {
+  xMin: number;
+  xMax: number;
+  zMin: number;
+  zMax: number;
+}
 
-const mapPoint = (x: number, z: number, size: number) => {
-  const span = Math.max(MAP.xMax - MAP.xMin, MAP.zMax - MAP.zMin);
-  const s = size / span;
+const MISSION_MAP: MapBounds = { xMin: -32, xMax: 62, zMin: -10, zMax: 104 };
+// Zoomed out to take in the rock field off the north-west corner.
+const EXPLORE_MAP: MapBounds = { xMin: -60, xMax: 62, zMin: -10, zMax: 150 };
+
+// Rocks and the kraken only show on the map inside forward-sonar range, so
+// the map doesn't give away where the pinger is.
+const SONAR_RANGE = 36;
+
+const mapScale = (size: number, m: MapBounds) => size / Math.max(m.xMax - m.xMin, m.zMax - m.zMin);
+
+const mapPoint = (x: number, z: number, size: number, m: MapBounds) => {
+  const s = mapScale(size, m);
   // x is mirrored so the map matches the chase camera (+x is to port).
-  return [(MAP.xMax - x) * s + (size - (MAP.xMax - MAP.xMin) * s) / 2, (MAP.zMax - z) * s] as const;
+  return [(m.xMax - x) * s + (size - (m.xMax - m.xMin) * s) / 2, (m.zMax - z) * s] as const;
 };
+
+const pulse = keyframes`
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+`;
+
+const KrakenBlip = styled.circle<{ $chasing: boolean }>`
+  animation: ${pulse} ${(p) => (p.$chasing ? "0.5s" : "1.6s")} ease-in-out infinite;
+`;
 
 const MapSvg = styled.svg`
   display: block;
@@ -212,13 +237,30 @@ const MapSvg = styled.svg`
   }
 `;
 
-const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean }> = ({ t, stations, showPath }) => {
+// Has the boat wandered off the mission chart, or toward the rock field
+// (which sits just past its north-west corner)?
+const offChart = (t: Telemetry) =>
+  t.x < MISSION_MAP.xMin + 3 ||
+  t.x > MISSION_MAP.xMax - 3 ||
+  t.z < MISSION_MAP.zMin + 3 ||
+  t.z > MISSION_MAP.zMax - 3 ||
+  Math.hypot(t.x - COVE.x, t.z - COVE.z) < 70;
+
+const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean; wide: boolean }> = ({
+  t,
+  stations,
+  showPath,
+  wide,
+}) => {
   const S = 190;
+  const ex = t.secret;
+  const m = wide ? EXPLORE_MAP : MISSION_MAP;
+  const scale = mapScale(S, m);
   const path = [[0, 0] as [number, number], ...stations.map((s) => s.position)]
-    .map(([x, z]) => mapPoint(x, z, S).join(","))
+    .map(([x, z]) => mapPoint(x, z, S, m).join(","))
     .join(" ");
-  const trail = t.trail.map(([x, z]) => mapPoint(x, z, S).join(",")).join(" ");
-  const [bx, by] = mapPoint(t.x, t.z, S);
+  const trail = t.trail.map(([x, z]) => mapPoint(x, z, S, m).join(",")).join(" ");
+  const [bx, by] = mapPoint(t.x, t.z, S, m);
   const heading = (-t.psi * 180) / Math.PI;
   return (
     <HudPanel style={{ padding: 8 }}>
@@ -234,8 +276,9 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean }
           <polyline points={path} fill="none" stroke="rgba(122,217,224,0.35)" strokeDasharray="3 3" />
         )}
         {trail && <polyline points={trail} fill="none" stroke={Colours.NeonBlue} strokeWidth="1.5" strokeOpacity="0.8" />}
+        {ex && <SonarOverlay t={t} ex={ex} size={S} m={m} scale={scale} bx={bx} by={by} />}
         {stations.map((s, i) => {
-          const [x, y] = mapPoint(s.position[0], s.position[1], S);
+          const [x, y] = mapPoint(s.position[0], s.position[1], S, m);
           const done = t.visited[i];
           return (
             <g key={s.slug}>
@@ -254,6 +297,39 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean }
         </text>
       </MapSvg>
     </HudPanel>
+  );
+};
+
+const SonarOverlay: React.FC<{
+  t: Telemetry;
+  ex: SecretTelemetry;
+  size: number;
+  m: MapBounds;
+  scale: number;
+  bx: number;
+  by: number;
+}> = ({ t, ex, size, m, scale, bx, by }) => {
+  const near = ROCKS.filter((r) => Math.hypot(r.x - t.x, r.z - t.z) < SONAR_RANGE);
+  const k = ex.kraken;
+  const chasing = k.mode === "chase" || k.mode === "alert";
+  const showKraken = k.mode !== "dive" && (chasing || k.dist < SONAR_RANGE);
+  const [kx, ky] = mapPoint(k.x, k.z, size, m);
+  const [cx, cy] = mapPoint(COVE.x, COVE.z, size, m);
+  return (
+    <g>
+      <circle cx={bx} cy={by} r={SONAR_RANGE * scale} fill="rgba(0,239,255,0.03)" stroke="rgba(0,239,255,0.18)" strokeDasharray="2 3" />
+      {near.map((r) => {
+        const [x, y] = mapPoint(r.x, r.z, size, m);
+        const fade = 1 - Math.hypot(r.x - t.x, r.z - t.z) / SONAR_RANGE;
+        return <circle key={r.seed} cx={x} cy={y} r={Math.max(1.2, r.r * scale)} fill="#8fa3a8" fillOpacity={0.25 + fade * 0.55} />;
+      })}
+      {ex.found && (
+        <text x={cx} y={cy + 4} fontSize="11" textAnchor="middle" fill="#ffc35a">
+          ★
+        </text>
+      )}
+      {showKraken && <KrakenBlip $chasing={chasing} cx={kx} cy={ky} r={chasing ? 4.5 : 3.5} fill={POWER_COLOUR} />}
+    </g>
   );
 };
 
@@ -299,14 +375,21 @@ const Spectrogram: React.FC<{ world: World }> = ({ world }) => {
       ctx.drawImage(canvas, -1, 0);
       const load = (Math.abs(t.tl) + Math.abs(t.tr)) / 2;
       const blade = 3 + load * 9;
-      const pingOn = (t.elapsed % 1.3) < 0.4;
+      const pingPhase = (t.elapsed % 1.3) / 0.4;
+      const pingOn = pingPhase < 1;
+      // The mystery pinger sweeps up through its band instead of holding
+      // one tone, so it stands out from the five mission beacons.
+      const pingBin = t.pingChirp ? t.pingBin - 5 + 9 * pingPhase : t.pingBin;
       for (let b = 0; b < BINS; b++) {
         let v = 0.1 + Math.random() * 0.16;
         v += load * 0.45 * Math.exp(-b / 9);
         v += load * 0.6 * Math.exp(-((b - blade) ** 2) / 0.8);
         v += load * 0.35 * Math.exp(-((b - blade * 2) ** 2) / 1.2);
+        if (pingOn && t.secretPing > 0) {
+          v += t.secretPing * 0.95 * Math.exp(-((b - (SECRET_BIN - 5 + 9 * pingPhase)) ** 2) / 0.6);
+        }
         if (pingOn && t.pingStrength > 0) {
-          v += t.pingStrength * 0.95 * Math.exp(-((b - t.pingBin) ** 2) / 0.6);
+          v += t.pingStrength * 0.95 * Math.exp(-((b - pingBin) ** 2) / 0.6);
         }
         ctx.fillStyle = PALETTE[Math.min(63, Math.max(0, Math.round(v * 63)))];
         ctx.fillRect(W - 1, H - (b + 1) * rowH, 1, rowH + 0.5);
@@ -544,6 +627,123 @@ export const StationCard: React.FC<{
   );
 };
 
+// ───────────────────────── Treasure card ─────────────────────────
+
+const GOLD = "#ffc35a";
+
+const TreasureWrap = styled(CardWrap)`
+  border-color: rgba(255, 195, 90, 0.5);
+  box-shadow: 0 0 60px rgba(255, 195, 90, 0.12), 0 20px 60px rgba(0, 0, 0, 0.45);
+
+  ${Kicker} {
+    color: ${GOLD};
+  }
+`;
+
+const TagStage = styled.div`
+  margin: 0 0 16px;
+  border-radius: 6px;
+  aspect-ratio: 16 / 7;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 60%, rgba(255, 195, 90, 0.22), rgba(10, 18, 20, 0.9) 70%);
+`;
+
+// A livestock ear tag with the calf's name on it.
+const EarTag = styled.div`
+  position: relative;
+  margin-top: 26px;
+  width: 150px;
+  height: 104px;
+  background: #f5c518;
+  border-radius: 18px 18px 44px 44px;
+  transform: rotate(-7deg);
+  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-family: ${mono};
+  font-weight: 800;
+  font-size: 22px;
+  line-height: 1.05;
+  letter-spacing: 0.04em;
+  color: #1b1b1b;
+
+  /* The neck the tag hangs from, with its hole. */
+  &::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -30px;
+    width: 48px;
+    height: 40px;
+    transform: translateX(-50%);
+    background: #f5c518;
+    border-radius: 14px 14px 4px 4px;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: -20px;
+    width: 14px;
+    height: 14px;
+    transform: translateX(-50%);
+    border-radius: 50%;
+    background: #0a1214;
+  }
+`;
+
+export const TreasureCard: React.FC<{ onClose: () => void; closeLabel: string; onDebrief?: () => void }> = ({
+  onClose,
+  closeLabel,
+  onDebrief,
+}) => {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <TreasureWrap role="dialog" aria-label={SECRET.title}>
+      <TagStage aria-hidden="true">
+        <EarTag>
+          {SECRET.tag.split(" ").map((w) => (
+            <React.Fragment key={w}>
+              {w}
+              <br />
+            </React.Fragment>
+          ))}
+        </EarTag>
+      </TagStage>
+      <Kicker>{SECRET.kicker}</Kicker>
+      <CardTitle>{SECRET.title}</CardTitle>
+      <CardText>
+        {SECRET.fact} {SECRET.ask}
+      </CardText>
+      <CardActions style={{ justifyContent: "flex-start" }}>
+        <PrimaryButton as="a" ref={ref} href={LINKS.contact} target="_blank">
+          Get in touch ↗
+        </PrimaryButton>
+        <GhostLink href={LINKS.linkedin} target="_blank" rel="noopener noreferrer">
+          LinkedIn
+        </GhostLink>
+      </CardActions>
+      <CardActions style={{ marginTop: 14, justifyContent: "flex-start" }}>
+        <SmallButton type="button" onClick={onClose}>
+          {closeLabel}
+        </SmallButton>
+        {onDebrief && (
+          <SmallButton type="button" onClick={onDebrief}>
+            Back to debrief
+          </SmallButton>
+        )}
+      </CardActions>
+    </TreasureWrap>
+  );
+};
+
 // ───────────────────────── Teleop pad ─────────────────────────
 
 const Pad = styled.div`
@@ -604,8 +804,6 @@ interface Props {
   stations: Station[];
   config: ControllerConfig;
   onConfigChange: (cfg: ControllerConfig) => void;
-  simSpeed: number;
-  onSimSpeed: (s: number) => void;
   camMode: "chase" | "overview";
   onCamMode: (m: "chase" | "overview") => void;
   log: LogLine[];
@@ -613,7 +811,37 @@ interface Props {
   onTeleop: (i: TeleopInput) => void;
   activeStation: number | null;
   onContinue: () => void;
+  // Free roam after the mission (as opposed to the mission itself).
+  explore: boolean;
+  treasureOpen: boolean;
+  onCloseTreasure: () => void;
+  onDebrief: () => void;
 }
+
+const Alarm = styled.div`
+  position: absolute;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  border-radius: 4px;
+  border: 1px solid ${POWER_COLOUR};
+  background: rgba(40, 10, 6, 0.8);
+  color: ${POWER_COLOUR};
+  font-family: ${mono};
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  animation: ${pulse} 0.7s ease-in-out infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+  @media (max-width: ${Breakpoints.medium}) {
+    top: auto;
+    bottom: 210px;
+  }
+`;
 
 const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
@@ -622,8 +850,6 @@ export const RunHud: React.FC<Props> = ({
   stations,
   config,
   onConfigChange,
-  simSpeed,
-  onSimSpeed,
   camMode,
   onCamMode,
   log,
@@ -631,12 +857,22 @@ export const RunHud: React.FC<Props> = ({
   onTeleop,
   activeStation,
   onContinue,
+  explore,
+  treasureOpen,
+  onCloseTreasure,
+  onDebrief,
 }) => {
   const [t, setT] = useState<Telemetry>(() => world.getTelemetry());
+  // The minimap zooms out (and stays out) once the boat leaves the chart.
+  const [wideMap, setWideMap] = useState(() => explore || offChart(world.getTelemetry()));
   const pipRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setT(world.getTelemetry()), 100);
+    const id = window.setInterval(() => {
+      const tel = world.getTelemetry();
+      setT(tel);
+      if (offChart(tel)) setWideMap(true);
+    }, 100);
     return () => window.clearInterval(id);
   }, [world]);
 
@@ -651,6 +887,10 @@ export const RunHud: React.FC<Props> = ({
   const heading = ((((-t.psi * 180) / Math.PI) % 360) + 360) % 360;
   const nextIdx = teleopMode ? -1 : Math.min(t.targetIndex, N - 1);
   const pingDb = Math.round(t.pingStrength * 24);
+  const ex = t.secret;
+  const kraken = ex?.kraken;
+  const chasing = kraken?.mode === "chase" || kraken?.mode === "alert";
+  const onSonar = !!kraken && kraken.mode !== "dive" && kraken.dist < SONAR_RANGE;
 
   const setController = (id: ControllerId) => {
     const preset = PID_PRESETS[0];
@@ -659,7 +899,29 @@ export const RunHud: React.FC<Props> = ({
 
   return (
     <Hud>
+      {chasing && kraken && <Alarm role="status">⚠ LARGE CONTACT · {kraken.dist.toFixed(0)} m</Alarm>}
       <LeftColumn>
+        {explore ? (
+          <HudPanel>
+            <PanelTitle>
+              <span>Uncharted · {SECRET_KHZ} kHz</span>
+              <span style={{ color: ex?.found ? GOLD : Colours.NeonBlue }}>{ex?.found ? "FOUND" : "?"}</span>
+            </PanelTitle>
+            <Metric>
+              <span>signal</span>
+              <b>{pingDb} dB</b>
+            </Metric>
+            <BarTrack>
+              <BarFill $c={Colours.NeonBlue} style={{ left: 0, width: `${t.pingStrength * 100}%` }} />
+            </BarTrack>
+            <Metric>
+              <span>sonar</span>
+              <b style={{ color: onSonar ? POWER_COLOUR : undefined }}>
+                {onSonar && kraken ? `contact ${kraken.dist.toFixed(0)} m` : "clear"}
+              </b>
+            </Metric>
+          </HudPanel>
+        ) : (
         <HudPanel>
           <PanelTitle>
             <span>Mission</span>
@@ -689,10 +951,13 @@ export const RunHud: React.FC<Props> = ({
             <b>{fmtTime(t.elapsed)}</b>
           </Metric>
         </HudPanel>
+        )}
         <HudPanel>
           <PanelTitle>
             <span>Telemetry</span>
-            <span>{t.holding ? "HOLD" : teleopMode ? "MANUAL" : "AUTO"}</span>
+            <span style={{ color: t.ghost ? Colours.NeonBlue : undefined }}>
+              {t.ghost ? "GHOST" : t.holding ? "HOLD" : teleopMode ? "MANUAL" : "AUTO"}
+            </span>
           </PanelTitle>
           <Metric>
             <span>speed</span>
@@ -703,10 +968,6 @@ export const RunHud: React.FC<Props> = ({
             <b>{heading.toFixed(0).padStart(3, "0")}°</b>
           </Metric>
           <HideOnNarrow>
-            <Metric>
-              <span>yaw rate</span>
-              <b>{((t.r * 180) / Math.PI).toFixed(0)}°/s</b>
-            </Metric>
             {!teleopMode && (
               <Metric>
                 <span>cross-track</span>
@@ -732,7 +993,7 @@ export const RunHud: React.FC<Props> = ({
             <BarFill $c={t.battery > 25 ? OK_COLOUR : POWER_COLOUR} style={{ left: 0, width: `${t.battery}%` }} />
           </BarTrack>
         </HudPanel>
-        <HideOnNarrow>
+        {!explore && <HideOnNarrow>
           <HudPanel>
             <PanelTitle>
               <span>Controller · live swap</span>
@@ -745,11 +1006,11 @@ export const RunHud: React.FC<Props> = ({
               ))}
             </Segmented>
           </HudPanel>
-        </HideOnNarrow>
+        </HideOnNarrow>}
       </LeftColumn>
 
       <RightColumn>
-        <Minimap t={t} stations={stations} showPath={!teleopMode} />
+        <Minimap t={t} stations={stations} showPath={!teleopMode} wide={wideMap || explore} />
       </RightColumn>
 
       <BottomRight>
@@ -795,19 +1056,19 @@ export const RunHud: React.FC<Props> = ({
         <LogConsole lines={log.slice(-30)} style={{ height: 104 }} />
       </BottomLeft>
 
-      {activeStation === null && (
+      {activeStation === null && !treasureOpen && (
         <BottomCenter>
           {teleopMode && <TeleopPad input={teleop} onChange={onTeleop} />}
-          {teleopMode && <HideOnNarrow><Hint>WASD / arrow keys to drive · C to switch camera</Hint></HideOnNarrow>}
+          {teleopMode && <HideOnNarrow><Hint>WASD / arrows · C camera</Hint></HideOnNarrow>}
           <Segmented style={{ flexWrap: "nowrap" }}>
-            {[1, 2, 4].map((s) => (
-              <SmallButton key={s} type="button" $active={simSpeed === s} onClick={() => onSimSpeed(s)}>
-                {s}×
-              </SmallButton>
-            ))}
             <SmallButton type="button" onClick={() => onCamMode(camMode === "chase" ? "overview" : "chase")}>
               cam: {camMode}
             </SmallButton>
+            {explore && (
+              <SmallButton type="button" onClick={onDebrief}>
+                ← debrief
+              </SmallButton>
+            )}
           </Segmented>
           {!teleopMode && nextIdx >= 0 && (
             <HideOnNarrow>
@@ -826,6 +1087,14 @@ export const RunHud: React.FC<Props> = ({
           total={N}
           isLast={t.visited.filter((v, i) => v || i === activeStation).length === N}
           onContinue={onContinue}
+        />
+      )}
+
+      {treasureOpen && (
+        <TreasureCard
+          onClose={onCloseTreasure}
+          closeLabel={explore ? "Keep exploring" : "Back to the mission"}
+          onDebrief={explore ? onDebrief : undefined}
         />
       )}
     </Hud>
@@ -909,6 +1178,47 @@ const DebriefActions = styled.div`
   gap: 10px;
 `;
 
+const Mystery = styled.div<{ $found: boolean }>`
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 6px;
+  border: 1px dashed ${(p) => (p.$found ? "rgba(255, 195, 90, 0.5)" : "rgba(0, 239, 255, 0.45)")};
+  background: ${(p) => (p.$found ? "rgba(255, 195, 90, 0.06)" : "rgba(0, 239, 255, 0.05)")};
+  font-size: 13px;
+  line-height: 1.55;
+  color: ${Colours.TextMuted};
+
+  & > div {
+    flex: 1 1 260px;
+  }
+`;
+
+const MysteryLabel = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  font-family: ${mono};
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: ${Colours.NeonBlue};
+`;
+
+const Blip = styled.span`
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: ${Colours.NeonBlue};
+  box-shadow: 0 0 8px ${Colours.NeonBlue};
+  animation: ${pulse} 1.1s ease-in-out infinite;
+`;
+
 const controllerName = (id: ControllerId) => CONTROLLERS.find((c) => c.id === id)?.name ?? id;
 
 export const MissionComplete: React.FC<{
@@ -916,15 +1226,12 @@ export const MissionComplete: React.FC<{
   stats: { elapsed: number; distance: number; battery: number; controller: ControllerId };
   smoke: number;
   onReplay: () => void;
-}> = ({ stations, stats, smoke, onReplay }) => (
+  onInvestigate: () => void;
+  treasureFound: boolean;
+}> = ({ stations, stats, smoke, onReplay, onInvestigate, treasureFound }) => (
   <Debrief role="dialog" aria-label="Mission complete">
     <Kicker>Mission complete · {controllerName(stats.controller)}</Kicker>
-    <h2 style={{ margin: "8px 0 6px", fontSize: 26, color: "#fff" }}>That&apos;s the tour.</h2>
-    <p style={{ margin: 0, color: Colours.TextMuted, fontSize: 14, lineHeight: 1.6 }}>
-      You wired a robot, picked its brain and sent it into the field. That&apos;s
-      the loop I like working in: hardware, software and autonomy, tested
-      on the water. The full story is on the rest of the site.
-    </p>
+    <h2 style={{ margin: "8px 0 0", fontSize: 26, color: "#fff" }}>That&apos;s the tour.</h2>
     <StatGrid>
       <div>
         <b>{fmtTime(stats.elapsed)}</b>
@@ -943,6 +1250,24 @@ export const MissionComplete: React.FC<{
         <span>magic smoke events</span>
       </div>
     </StatGrid>
+    <Mystery $found={treasureFound}>
+      {treasureFound ? (
+        <div>
+          <MysteryLabel style={{ color: GOLD }}>★ Easter egg found</MysteryLabel>
+          Mention Big Griff when you get in touch.
+        </div>
+      ) : (
+        <div>
+          <MysteryLabel>
+            <Blip /> Unlisted pinger · {SECRET_KHZ} kHz
+          </MysteryLabel>
+          {SECRET.teaser}
+        </div>
+      )}
+      <SmallButton type="button" onClick={onInvestigate}>
+        {treasureFound ? "Back out" : "Investigate →"}
+      </SmallButton>
+    </Mystery>
     <DebriefList>
       {stations.map((s) => (
         <li key={s.slug}>
@@ -969,3 +1294,47 @@ export const MissionComplete: React.FC<{
 );
 
 export default RunHud;
+
+// ───────────────────────── Lost ─────────────────────────
+
+const LostPanel = styled(Debrief)`
+  width: min(440px, calc(100vw - 16px));
+  border-color: rgba(255, 107, 74, 0.45);
+  text-align: center;
+`;
+
+const LostActions = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  & > * {
+    width: 100%;
+    box-sizing: border-box;
+    white-space: normal;
+    line-height: 1.4;
+    text-align: center;
+  }
+`;
+
+export const LostCard: React.FC<{ onRevive: () => void; onRetry: () => void }> = ({ onRevive, onRetry }) => {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, []);
+  return (
+    <LostPanel role="alertdialog" aria-label={DEATH.title}>
+      <h2 style={{ margin: "0 0 8px", fontSize: 28, color: "#fff" }}>{DEATH.title}</h2>
+      <p style={{ margin: "0 0 20px", color: Colours.TextMuted, fontSize: 15, lineHeight: 1.55 }}>{DEATH.text}</p>
+      <LostActions>
+        <PrimaryButton ref={ref} type="button" onClick={onRevive}>
+          👻 {DEATH.revive}
+        </PrimaryButton>
+        <GhostButton type="button" onClick={onRetry}>
+          {DEATH.retry}
+        </GhostButton>
+        <GhostLink href={LINKS.site}>{DEATH.skip}</GhostLink>
+      </LostActions>
+    </LostPanel>
+  );
+};
