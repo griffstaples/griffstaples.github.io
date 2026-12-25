@@ -546,7 +546,7 @@ export class World {
   private simTime = 0;
   private simSpeed = 1;
   private state: BoatState = createBoat();
-  private controller: ControllerConfig = { id: "pid", kp: 1.6, kd: 0.9 };
+  private controller: ControllerConfig = { id: "teleop", kp: 1.6, kd: 0.6 };
   private teleop: TeleopInput = { up: false, down: false, left: false, right: false };
   private targetIndex = 0;
   private visited: boolean[];
@@ -1406,8 +1406,8 @@ export class World {
       const back = 7.5 + speed * 2;
       desiredPos.set(boatPos.x - fx * back, 3.4 + speed * 0.5, boatPos.z - fz * back);
       desiredLook.set(boatPos.x + fx * 4, 0.4, boatPos.z + fz * 4);
-      stiffness = 2.6;
-      fov = 50 + speed * 9;
+      stiffness = 3.4;
+      fov = 50 + speed * 10;
     }
     this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 2));
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {

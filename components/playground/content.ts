@@ -328,6 +328,13 @@ export interface ControllerInfo {
 
 export const CONTROLLERS: ControllerInfo[] = [
   {
+    id: "teleop",
+    name: "Manual (teleop)",
+    tag: "Default · you drive",
+    blurb: "You're the autonomy stack. Drive with WASD or the arrow keys (or the on-screen pad) and visit the buoys in any order. It's quick.",
+    tradeoff: "Human-in-the-loop: as good as your thumbs.",
+  },
+  {
     id: "pid",
     name: "PID heading",
     tag: "Classic",
@@ -347,13 +354,6 @@ export const CONTROLLERS: ControllerInfo[] = [
     tag: "Not recommended",
     blurb: "Full left or full right, nothing in between. It's what you get when you skip the controls course.",
     tradeoff: "Zig-zags, overshoots and burns battery. Fun to watch.",
-  },
-  {
-    id: "teleop",
-    name: "Manual (teleop)",
-    tag: "You drive",
-    blurb: "You're the autonomy stack. Drive with WASD or the arrow keys, or the on-screen pad, and visit the buoys in any order.",
-    tradeoff: "Human-in-the-loop: as good as your thumbs.",
   },
 ];
 

@@ -29,15 +29,15 @@ export interface Command {
 }
 
 export const BOAT = {
-  accel: 4.4, // m/s² at full surge
-  reverseFactor: 0.55,
-  dragU: 0.85, // 1/s → top speed accel/dragU ≈ 5.2 m/s
-  turnDrag: 0.18, // extra surge drag while turning hard
-  yawGain: 4.2, // rad/s² at full differential thrust
-  dragR: 1.5, // 1/s → max yaw rate ≈ 2.8 rad/s
-  slip: 0.3, // how much the hull slides outward in a turn
-  dragV: 1.6, // 1/s, how fast that slide dies away
-  thrustTau: 0.11, // s, ESC + prop spin-up lag
+  accel: 7.2, // m/s² at full surge
+  reverseFactor: 0.6,
+  dragU: 1.0, // 1/s → top speed accel/dragU ≈ 7.2 m/s
+  turnDrag: 0.1, // extra surge drag while turning hard
+  yawGain: 8.0, // rad/s² at full differential thrust
+  dragR: 2.2, // 1/s → max yaw rate ≈ 3.6 rad/s, settles in ~0.5 s
+  slip: 0.14, // how much the hull slides outward in a turn
+  dragV: 2.2, // 1/s, how fast that slide dies away
+  thrustTau: 0.07, // s, ESC + prop spin-up lag
 };
 
 export const TOP_SPEED = BOAT.accel / BOAT.dragU;
