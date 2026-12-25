@@ -445,7 +445,7 @@ interface ControlStepProps {
 export const PID_PRESETS: Array<{ name: string; kp: number; kd: number }> = [
   { name: "Tuned", kp: 1.6, kd: 0.9 },
   { name: "Twitchy", kp: 4.5, kd: 0 },
-  { name: "Sluggish", kp: 0.3, kd: 1.8 },
+  { name: "Sluggish", kp: 0.5, kd: 1.4 },
 ];
 
 export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBack, onDeploy }) => (

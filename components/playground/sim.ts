@@ -15,6 +15,7 @@ export interface BoatState {
   z: number;
   psi: number;
   u: number; // surge speed, m/s
+  v: number; // sideslip speed (to port), m/s
   r: number; // yaw rate, rad/s
   tl: number; // actual (lagged) left thrust
   tr: number; // actual (lagged) right thrust
@@ -28,14 +29,18 @@ export interface Command {
 }
 
 export const BOAT = {
-  accel: 2.4, // m/s² at full surge
-  reverseFactor: 0.5,
-  dragU: 0.75, // 1/s → top speed accel/dragU ≈ 3.2 m/s
-  turnDrag: 0.25, // extra surge drag while turning hard
-  yawGain: 2.4, // rad/s² at full differential thrust
-  dragR: 0.9, // 1/s
-  thrustTau: 0.18, // s, ESC + prop spin-up lag
+  accel: 4.4, // m/s² at full surge
+  reverseFactor: 0.55,
+  dragU: 0.85, // 1/s → top speed accel/dragU ≈ 5.2 m/s
+  turnDrag: 0.18, // extra surge drag while turning hard
+  yawGain: 4.2, // rad/s² at full differential thrust
+  dragR: 1.5, // 1/s → max yaw rate ≈ 2.8 rad/s
+  slip: 0.3, // how much the hull slides outward in a turn
+  dragV: 1.6, // 1/s, how fast that slide dies away
+  thrustTau: 0.11, // s, ESC + prop spin-up lag
 };
+
+export const TOP_SPEED = BOAT.accel / BOAT.dragU;
 
 export const ARRIVAL_RADIUS = 3;
 
@@ -53,6 +58,7 @@ export const createBoat = (): BoatState => ({
   z: 0,
   psi: 0,
   u: 0,
+  v: 0,
   r: 0,
   tl: 0,
   tr: 0,
@@ -81,11 +87,16 @@ export const stepBoat = (s: BoatState, cmd: Command, dt: number, t: number) => {
   s.u +=
     (BOAT.accel * push - (BOAT.dragU + BOAT.turnDrag * Math.abs(s.r)) * s.u) * dt;
   s.r += (BOAT.yawGain * yawEff - BOAT.dragR * s.r) * dt;
+  // Turning at speed throws the hull outward a little: a short, fun drift.
+  s.v += (-BOAT.slip * s.u * s.r - BOAT.dragV * s.v) * dt;
   s.psi = wrapAngle(s.psi + s.r * dt);
 
   const c = currentAt(t);
-  s.x += (s.u * Math.sin(s.psi) + c.x) * dt;
-  s.z += (s.u * Math.cos(s.psi) + c.z) * dt;
+  const sin = Math.sin(s.psi);
+  const cos = Math.cos(s.psi);
+  // Forward is (sin, cos); port is (cos, -sin).
+  s.x += (s.u * sin + s.v * cos + c.x) * dt;
+  s.z += (s.u * cos - s.v * sin + c.z) * dt;
   s.distance += Math.abs(s.u) * dt;
 
   const load = (Math.abs(s.tl) + Math.abs(s.tr)) / 2;
@@ -105,7 +116,7 @@ export const crossTrack = (s: BoatState, leg: Leg) => {
   return ((s.x - leg.from.x) * dz - (s.z - leg.from.z) * dx) / len;
 };
 
-const approachScale = (dist: number) => clamp(dist / 8 + 0.2, 0.2, 1);
+const approachScale = (dist: number) => clamp(dist / 12 + 0.15, 0.15, 1);
 
 const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
   const dx = leg.to.x - s.x;
@@ -117,7 +128,7 @@ const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
   return { surge, yaw };
 };
 
-export const PURSUIT_LOOKAHEAD = 5;
+export const PURSUIT_LOOKAHEAD = 6;
 
 const pursuitCommand = (s: BoatState, leg: Leg): Command => {
   const sx = leg.to.x - leg.from.x;
@@ -158,8 +169,8 @@ const bangBangCommand = (s: BoatState, leg: Leg): Command => {
 };
 
 export const teleopCommand = (input: TeleopInput): Command => ({
-  surge: (input.up ? 1 : 0) - (input.down ? 0.6 : 0),
-  yaw: ((input.left ? 1 : 0) - (input.right ? 1 : 0)) * 0.85,
+  surge: (input.up ? 1 : 0) - (input.down ? 0.7 : 0),
+  yaw: (input.left ? 1 : 0) - (input.right ? 1 : 0),
 });
 
 export const autoCommand = (
