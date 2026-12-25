@@ -31,12 +31,13 @@ export interface ProjectBodySection {
   media?: ProjectMedia[];
 }
 
-export type ProjectCategory = "field" | "research" | "software";
+export type ProjectCategory = "field" | "research" | "work" | "software";
 
 export const CATEGORY_LABELS: Record<ProjectCategory, string> = {
   field: "Field robotics & embedded systems",
   research: "Research, simulation & applied ML",
-  software: "Software systems",
+  work: "Software engineering work",
+  software: "Software side projects",
 };
 
 export interface Project {
@@ -61,13 +62,14 @@ export interface Project {
   atAGlance: SpecRow[];
   // Case-study sections on the detail page.
   sections: ProjectBodySection[];
-  // "What this shows" — the robotics / IoT / systems-engineering skills
+  // "Skills used" — the robotics / IoT / systems-engineering skills
   // the project demonstrates. Keep these short and skimmable.
   demonstrates: string[];
   stack: string[];
   media: ProjectMedia;
   links: ProjectLink[];
-  // Shown in the homepage "Featured field work" table.
+  // Highlighted on the homepage and at the top of /projects. Everything
+  // else is listed in the collapsible archive on /projects.
   featured: boolean;
 }
 
@@ -92,69 +94,215 @@ export const PROJECTS: Project[] = [
     category: "field",
     metaLine: "UBC Marine Robotics Lab · MASc thesis",
     teaser:
-      "Benchmarking and compressing underwater vessel-classification models so they can run on the vehicle itself, with accuracy, latency and energy measured for each.",
+      "Real-time vessel classification running onboard a BlueBoat USV, field-tested at Jericho Beach, plus the benchmarking and compression work that fits acoustic models onto edge hardware.",
     result:
-      "Benchmarking and compressing acoustic vessel classifiers for edge hardware on robotic platforms.",
+      "Real-time acoustic vessel classification onboard a BlueBoat USV, field-tested at Jericho Beach.",
     overview:
-      "Listening for vessels from a small robotic platform means the classifier has to run on the vehicle, within a limited compute and energy budget, rather than streaming raw audio back to shore. My thesis takes underwater acoustic vessel classification from large pretrained models to compact ones that fit on edge hardware, and measures what each step costs in accuracy, latency and energy. The end goal is a detection and classification subsystem that can run continuously on an autonomous vehicle and feed later localization and tracking.",
+      "Listening for vessels from a moving robot means the classifier has to run on the vehicle. Remote sites rarely have the bandwidth to stream raw audio to shore, and analysing it after the deployment is too late to act on. My thesis builds that onboard capability, from benchmarking and compressing acoustic models so they fit on edge hardware to putting them on real vehicles. This fall, Grace Quan and I built a self-contained acoustic classification system for a BlueBoat uncrewed surface vehicle and took it from the bench to a saltwater tank, the ocean at Jericho Beach and the UBC ponds. The work is ongoing, and deployments on the lab's underwater, surface and bio-inspired vehicles are next.",
     atAGlance: [
       { label: "Role", value: "MASc researcher, thesis lead" },
       { label: "Lab", value: "UBC Marine Robotics Lab (Dr. Adrien Desjardins)" },
       { label: "Task", value: "Underwater acoustic vessel detection & classification" },
-      { label: "Edge hardware", value: "Candidates include the lab's NVIDIA Jetson Orin; desktop GPU as reference" },
-      { label: "Data", value: "Public hydrophone datasets (ShipsEar, DS3500), with more planned" },
-      { label: "Platforms", value: "UUV · USV · BSV" },
+      { label: "Onboard compute", value: "NVIDIA Jetson Orin Nano (8 GB) + Raspberry Pi 5" },
+      { label: "Onboard model", value: "EfficientAT CNN, 0.52 M parameters, distilled from DASS-small" },
+      { label: "Testing so far", value: "Bench · saltwater tank · Jericho Beach on a BlueBoat · UBC ponds" },
+      { label: "Data", value: "UniqueShip, DeepShip, DS3500 and ShipsEar hydrophone datasets" },
+      { label: "Platforms", value: "USV (deployed) · UUV and BSV (planned)" },
+      { label: "Field system", value: "Built with Grace Quan for a directed studies course" },
     ],
     sections: [
       {
-        heading: "The plan",
-        body: "The work is split into phases, each building on the last:",
+        heading: "A classifier that rides on the boat",
+        body: "The acoustic classification system bolts onto a Blue Robotics BlueBoat and runs on its own power and its own comms, so it never touches the vehicle's battery or control link.",
         bullets: [
-          "Baseline: a preprocessing pipeline, a leakage-free evaluation protocol, and baseline accuracy for a range of pretrained audio models.",
-          "Optimization and edge deployment: knowledge distillation, quantization and pruning to produce a family of models for different hardware and power budgets, measured for accuracy, robustness, latency and energy.",
-          "Vehicle-oriented evaluation: a continuous streaming pipeline, including cascaded inference where a small always-on detector wakes a larger classifier only when needed.",
-        ],
-      },
-      {
-        heading: "Benchmarking pretrained models",
-        body: "I built a benchmarking framework that fine-tunes pretrained audio models on the same underwater dataset and measures each one the same way.",
-        bullets: [
-          "Eight model families compared side by side, including BEATs, Perch 2.0, ConvNeXt-Tiny, PANNs CNN14, HTS-AT, Audio Mamba and DASS.",
-          "Records classification metrics alongside latency, throughput, memory, power and energy per clip, reading power from NVML, RAPL, macOS powermetrics or Jetson tegrastats depending on the machine.",
-          "Data is split by recording, never by clip, and a split fails to load if a recording appears on both sides.",
+          "Two Aquarian A5 hydrophones feed a HiFiBerry ADC on a Raspberry Pi 5, which streams 96 kHz audio to an NVIDIA Jetson Orin Nano.",
+          "The Jetson turns each 5 s of audio into a log-mel spectrogram and classifies it onboard. Only the predictions go to shore, over a cellular modem to a ThingsBoard Cloud dashboard.",
+          "A thermocouple and the Jetson's own sensors report enclosure and chip temperatures with every prediction.",
+          "The electronics sit in a sealed enclosure with potted cable penetrators, powered by a 25,000 mAh battery pack, well under the BlueBoat's 15 kg payload limit.",
         ],
         media: [
           {
             type: "image",
-            src: "/projects/edge-acoustic-monitoring/accuracy_vs_latency.png",
-            alt: "Scatter plot of test accuracy against latency per clip for DASS-small, ConvNeXt-Tiny, BEATs and Perch 2.0",
-            width: 712,
-            height: 437,
-            caption: "Accuracy vs. latency for four tuned models on a desktop GPU reference (early results)",
+            src: "/projects/edge-acoustic-monitoring/enclosure-internals.jpg",
+            alt: "Inside the sealed enclosure: a Raspberry Pi with audio board, a Sequans cellular modem and an NVIDIA Jetson Orin Nano",
+            width: 344,
+            height: 459,
+            caption: "Raspberry Pi, cellular modem and Jetson inside the enclosure",
+          },
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/blueboat-mounted.jpg",
+            alt: "The enclosure mounted between the BlueBoat's hulls, with a hydrophone on a rail below it",
+            width: 344,
+            height: 459,
+            caption: "Mounted on the BlueBoat, hydrophone on its rail",
           },
         ],
       },
       {
-        heading: "Early findings",
+        heading: "Real time, with room to spare",
+        body: "The onboard model is a 0.52 M-parameter EfficientAT CNN, distilled from a larger DASS-small teacher after DASS ran out of memory compiling on the Jetson. It keeps the workstation's accuracy at a fraction of the energy.",
         bullets: [
-          "Splitting clips at random let slices of the same recording appear in both training and test sets. Holding out whole recordings dropped every model's accuracy by 25 to 40 points, which shows how much leakage can inflate reported results.",
-          "Post-training int8 quantization kept accuracy within about a point for BEATs, DASS-small and ConvNeXt-Tiny, and cut ConvNeXt-Tiny's latency and energy per clip.",
-          "Quantized models only ran faster once compiled, so the deployment toolchain matters as much as the model.",
+          "31.3 ms to resample and classify each 5 s clip on the Jetson, a real-time factor of 0.006.",
+          "The same accuracy as on an RTX 5090 workstation (0.665 against 0.666), at 52 mJ per clip for the whole board.",
+          "Trained and tested on UniqueShip with whole vessels held out of training, so the score reflects ships the model has never heard.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/thingsboard-dashboard.png",
+            alt: "ThingsBoard dashboard showing the current classification, confidence score, signal level, cellular signal, temperatures and class probabilities",
+            width: 712,
+            height: 298,
+            caption: "The shore-side dashboard: live class, confidence, signal level and temperatures",
+          },
+        ],
+      },
+      {
+        heading: "From the bench to the ocean",
+        body: "We tested in steps, each adding realism: first the bench, then a saltwater tank, then a field deployment at Jericho Beach, with follow-up tests in the tank and the UBC ponds.",
+        bullets: [
+          "At Jericho Beach the system ran for 4 hours on about a quarter of its battery, an estimated 15 to 16 hours on a full charge.",
+          "All 1,920 predictions from the main 96-minute run reached the cloud, sent every 3 s. Only 4 arrived more than 6 s late.",
+          "Inside the sealed box, the Jetson peaked at 47.4 °C, far below the 99 °C where it starts to throttle.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/bench-live-stream.jpg",
+            alt: "Live plot of the hydrophone signal, spectrum and spectrogram streamed from the Raspberry Pi",
+            width: 344,
+            height: 459,
+            caption: "Bench: live hydrophone stream on the Jetson",
+          },
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/tank-setup.jpg",
+            alt: "An underwater speaker in a frame, hung in a saltwater test tank",
+            width: 344,
+            height: 459,
+            caption: "Tank: the underwater speaker",
+          },
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/jericho-shore-station.jpg",
+            alt: "Shore station under a tent at Jericho Beach, with the BlueBoat on the water and cargo ships in the distance",
+            width: 344,
+            height: 258,
+            caption: "Jericho Beach: the shore station",
+          },
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/jericho-team.jpg",
+            alt: "Three team members under a tent on the beach with the BlueBoat and the acoustic enclosure",
+            width: 344,
+            height: 258,
+            caption: "The Jericho Beach field team",
+          },
+        ],
+      },
+      {
+        heading: "What the field tests taught us",
+        body: "Playing ship recordings through an underwater speaker turned out to be a harder test than the classifier itself, and tracking down why mapped out the whole acoustic chain.",
+        bullets: [
+          "Recordings played back underwater were classified at about chance. The spectra suggest why: the speaker is rated only above 200 Hz, and the share of power below 300 Hz fell from 39% in the original files to under 2% once recorded. My benchmarks show that low band is exactly what the models rely on most.",
+          "Sine sweeps in the pond, away from the tank walls, showed the playback chain adding harmonics, pointing at the speaker and amplifier rather than the water.",
+          "BlueBoat propeller noise is 18 to 34 dB above background, but almost all of it is above 1 kHz. That leaves the band where most ship noise lives largely clear for classifying while under way.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/propeller-noise.png",
+            alt: "Spectra of BlueBoat propeller noise at four power levels against background noise, and a bar chart of the level above background",
+            width: 712,
+            height: 336,
+            caption: "BlueBoat propeller noise in the UBC ponds, at four power levels",
+          },
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/ubc-pond.jpg",
+            alt: "The UBC test pond on a clear day, with two people at the far edge",
+            width: 712,
+            height: 320,
+            caption: "Follow-up tests at the UBC ponds",
+          },
+        ],
+      },
+      {
+        heading: "Benchmarking and compressing models",
+        body: "Behind the vehicle work is a benchmarking framework I built for the thesis. It fine-tunes pretrained audio models and measures accuracy, latency, throughput, memory, power and energy the same way on every machine, and it has run fourteen experiments so far.",
+        bullets: [
+          "Eight model families compared side by side, including BEATs, Perch 2.0, ConvNeXt-Tiny, PANNs CNN14, HTS-AT, Audio Mamba and DASS.",
+          "With knowledge distillation, a 0.5 M-parameter student came within about 2 points of its 29.5 M-parameter DASS-small teacher (0.666 against 0.688, on one fold).",
+          "int8 post-training quantization changed accuracy by less than a point for BEATs, DASS and ConvNeXt, but only ran faster once compiled. The deployment toolchain matters as much as the model.",
+          "Band-removal tests showed every model depends on sound below 1 kHz, and loses 14 to 27 points without 0 to 100 Hz.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/accuracy_vs_size.png",
+            alt: "Two line charts of test accuracy against model size for EfficientAT students trained head-only, fully fine-tuned and with knowledge distillation",
+            width: 712,
+            height: 282,
+            caption: "Small distilled students stay close to the 29.5 M-parameter teacher",
+          },
+        ],
+      },
+      {
+        heading: "Testing the test set",
+        bullets: [
+          "Splitting clips at random lets slices of the same recording land in both training and test. Holding out whole recordings, then whole vessels, then later years lowers accuracy every time: on DS3500 it falls from 0.95 to 0.61.",
+          "Every result here uses the stricter splits, so the numbers reflect vessels a deployed system would actually meet for the first time.",
+          "Of the conditions logged with each recording, distance matters most, at about 11 points per km. Speed, wind and waves barely register.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/edge-acoustic-monitoring/accuracy_vs_split.png",
+            alt: "Dot plot showing test accuracy falling on four datasets as the split between training and test gets stricter",
+            width: 712,
+            height: 409,
+            caption: "Accuracy falls each time the test set shares less with training",
+          },
+        ],
+      },
+      {
+        heading: "What's next",
+        body: "This is a work in progress, and the next steps take it onto more vehicles and into real conditions:",
+        bullets: [
+          "Deployments on the lab's underwater (UUV), surface (USV) and bio-inspired (BSV) vehicles.",
+          "Tests against real passing vessels, and a low-frequency speaker for controlled playback.",
+          "Self-noise mitigation, so classification keeps working while the vehicle is under way.",
+          "Pruning and lower-bit quantization, measured on the Jetson for accuracy, latency and energy.",
+          "A cascaded pipeline, where a small always-on detector wakes a larger classifier only when needed.",
         ],
       },
     ],
     demonstrates: [
-      "Deploying ML within real compute and power limits",
-      "Measuring energy and latency on physical hardware, not just accuracy",
-      "Rigorous test design: catching data leakage that inflated results",
-      "Owning a research pipeline end to end, from training to hardware",
+      "Building and field-deploying a self-contained sensing payload",
+      "Real-time ML inference within edge power and thermal limits",
+      "Cellular telemetry to a cloud dashboard, independent of the vehicle",
+      "Staged testing from the bench to the tank to the ocean",
+      "Rigorous evaluation: catching data leakage that inflated results",
     ],
-    stack: ["PyTorch", "Edge ML", "Quantization", "Distillation", "Jetson Orin", "Energy benchmarking"],
+    stack: [
+      "PyTorch",
+      "Knowledge distillation",
+      "Quantization",
+      "Jetson Orin Nano",
+      "Raspberry Pi 5",
+      "Hydrophones",
+      "ThingsBoard",
+      "Cellular IoT",
+      "BlueBoat",
+    ],
     media: {
-      type: "placeholder",
-      placeholderLabel: "Hero image: spectrogram of a vessel passing, or the edge device in its enclosure",
+      type: "image",
+      src: "/projects/edge-acoustic-monitoring/blueboat-acoustic-deployment.jpg",
+      alt: "The BlueBoat with the acoustic enclosure on the water at Jericho Beach, an underwater speaker in the foreground and cargo ships on the horizon",
       width: 712,
-      height: 360,
+      height: 531,
+      caption: "The BlueBoat and its acoustic payload at Jericho Beach, with the underwater speaker in the foreground",
     },
     links: [],
     featured: true,
@@ -168,18 +316,20 @@ export const PROJECTS: Project[] = [
     category: "field",
     metaLine: "UBC Marine Robotics Lab",
     teaser:
-      "A surface vehicle driven by a servo-actuated tail fin instead of a propeller. I designed and built it end to end, from the structure and waterproofing to the battery, power regulation and ESP32 electronics.",
+      "A 3.8 kg surface vehicle that swims with a servo-driven, whale-style tail instead of a propeller. I designed and built it end to end, then built the telemetry and tracking to measure its speed and efficiency across a series of tail designs.",
     result:
-      "Built end to end (structure, waterproofing, power, ESP32) and water-tested.",
+      "Built end to end and tank-tested: up to 0.24 m/s, best cost of transport 6.3 J/m.",
     overview:
-      "Most small surface vehicles push themselves along with a propeller. This one swims with a tail fin shaped like a whale's fluke, driven by servos beneath the hull. I designed and built the vehicle end to end: the mechanical structure, the waterproofing, and the power and electronics integration. Then I calibrated its servos and IMU while optimizing the propulsion mechanism, first on a bench-top test tank and then in the lab's water tank.",
+      "Most small surface vehicles push themselves along with a propeller. This one swims with a tail fin shaped like a whale's fluke, driven by servos beneath the hull. I designed and built the vehicle end to end: the mechanical structure, the waterproofing, and the power and electronics integration. Then I calibrated its servos and IMU, first on a bench-top test tank and then in the lab's water tank. Over the summer I logged more than 1,000 instrumented runs there, measuring speed and energy use for each tail design, beat frequency and amplitude.",
     atAGlance: [
       { label: "Role", value: "Designer & builder, end to end" },
       { label: "Controller", value: "ESP32 (Adafruit HUZZAH32)" },
       { label: "Power", value: "Battery + two BECs" },
-      { label: "Actuation", value: "Two servos in series driving a fluke-shaped tail" },
-      { label: "Sensing", value: "IMU (calibrated in-house)" },
-      { label: "Operation", value: "Remote control with a handheld game controller" },
+      { label: "Mass", value: "3.76 kg" },
+      { label: "Actuation", value: "Servo-driven fluke tail: two joints at first, then one" },
+      { label: "Sensing", value: "BNO085 IMU, servo current and power, camera tracking" },
+      { label: "Operation", value: "Xbox controller or automated test sweeps over Wi-Fi" },
+      { label: "Best results", value: "0.24 m/s top speed; 6.3 J/m lowest cost of transport" },
     ],
     sections: [
       {
@@ -229,6 +379,7 @@ export const PROJECTS: Project[] = [
         bullets: [
           "Built a bench-top test rig: the hull sits on an aluminium frame with the tail swimming in a glass tank below, so the propulsion can be watched and adjusted up close.",
           "Calibrated the vehicle's servos and IMU while optimizing its bio-inspired propulsion mechanism.",
+          "First water test on 4 May 2026, driven from an Xbox controller.",
         ],
         media: [
           {
@@ -252,10 +403,43 @@ export const PROJECTS: Project[] = [
         ],
       },
       {
-        heading: "On the water",
+        heading: "Telemetry and test automation",
         bullets: [
-          "Swam under its own tail-fin propulsion in the lab's water tank, steered remotely.",
-          "TODO: Test results, e.g. speed, endurance or efficiency compared with a baseline.",
+          "The ESP32 runs its own Wi-Fi network and streams IMU readings, plus the servo's current, power, energy and temperature, to a laptop over UDP. Python loggers save every run to CSV.",
+          "Drive commands go the other way at 20 Hz, from an Xbox controller or a test script. Each packet carries a sequence number so dropped packets show up on the boat.",
+          "A camera tracks a fiducial tag on the deck for position and heading, time-synced to the boat over NTP.",
+          "Wrote a test harness that sweeps a grid of tail-beat frequencies (0.2–2 Hz) and amplitudes (5–40°), logging speed and energy for each run.",
+          "The IMU's timing is best-effort rather than evenly spaced, which distorts an FFT. I used Lomb–Scargle methods to analyse and filter it instead.",
+          "Measured the electronics' idle draw (0.21 W) and subtracted it, so cost of transport counts only the energy spent swimming.",
+        ],
+      },
+      {
+        heading: "Tail experiments",
+        body: "The first tail had two servos in series. In June the front servo overheated and failed mid-test (the current log caught the spike), so the experiments moved to a single-joint tail. From late June to late July I compared tail size, length and stiffness, and added keel fins.",
+        bullets: [
+          "Long whale tails tapered from 3 mm to 1 mm thick, in high, medium and low stiffness, plus short, small and large versions.",
+          "Ran swims down the full length of the tank. Automated runs with an elastic-band reset turned out less reliable at low speeds, so the final data sets were taken run by run.",
+          "Found that the servo couldn't complete oscillations above about 2.5 Hz, which capped the beat frequency.",
+          "Measured hull drag by pulling the boat with a falling weight on a labmate's low-friction rig. The cleanest run fits about 0.30 N + 3.7 v² N (R² 0.92).",
+        ],
+      },
+      {
+        heading: "Results",
+        bullets: [
+          "Top speed: 0.24 m/s, with the normal tail and keel fins beating at 2 Hz and 20°.",
+          "Most efficient: the medium-stiffness long tail, at 6.28 J/m (0.7 Hz, 10°). The stiff and soft versions of the same tail both needed about 8.1 J/m.",
+          "Stiffness matters: the stiff tail reached 0.21 m/s, while the soft tail managed only 0.06 m/s.",
+          "Efficiency peaked at Strouhal numbers near 0.2, close to the range where swimming animals cruise.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/bio-inspired-surface-vehicle/cot-vs-strouhal.png",
+            alt: "Scatter plot of cost of transport against Strouhal number, with a clear minimum near a Strouhal number of 0.2",
+            width: 712,
+            height: 553,
+            caption: "Medium-stiffness tail: cost of transport is lowest near a Strouhal number of 0.2",
+          },
         ],
       },
     ],
@@ -264,8 +448,10 @@ export const PROJECTS: Project[] = [
       "Embedded integration on an ESP32 with servos and an IMU",
       "Waterproofing electronics for marine operation",
       "Building test rigs and iterating on real hardware",
+      "Instrumented experiments: telemetry, tracking and automated parameter sweeps",
+      "Measuring and comparing propulsive efficiency (cost of transport, Strouhal number)",
     ],
-    stack: ["ESP32", "Servos", "IMU", "Power (BECs)", "Waterproofing", "CAD"],
+    stack: ["ESP32", "Servos", "BNO085 IMU", "Power (BECs)", "Waterproofing", "CAD", "Python", "UDP / Wi-Fi", "NumPy / SciPy", "pandas"],
     media: {
       type: "video",
       src: "/projects/bio-inspired-surface-vehicle/tank_swim.mp4",
@@ -516,6 +702,14 @@ export const PROJECTS: Project[] = [
             height: 258,
             caption: "A red sea urchin from the survey",
           },
+          {
+            type: "image",
+            src: "/projects/underwater-rov/topside-on-boat.jpg",
+            alt: "Griffin at a laptop in the survey boat's cabin, with the ROV's tether reel and topside gear beside him",
+            width: 712,
+            height: 320,
+            caption: "At the topside laptop on the survey boat",
+          },
         ],
       },
     ],
@@ -545,25 +739,26 @@ export const PROJECTS: Project[] = [
     category: "field",
     metaLine: "Research Assistant, Royal Military College of Canada",
     teaser:
-      "Designed, programmed and built the flight avionics for a 375 g single-bladed helicopter, ending in a successful test flight.",
+      "Designed, programmed and built the flight avionics for a 375 g single-bladed helicopter that steers by pulsing its motor at the right point in each rotation. It ended in a successful test flight.",
     result:
       "Flight avionics for a 375 g single-bladed helicopter; successful test flight.",
     overview:
-      "A monocopter is a helicopter with a single spinning blade, so the whole aircraft rotates. That makes sensing and control unusual. I designed, programmed and manufactured the flight avionics for a 375 g monocopter, built the data link to watch it in real time, and automated the wind-tunnel testing behind it. The project ended in a successful test flight.",
+      "A monocopter is a helicopter with a single blade, so the whole aircraft spins several times a second. There is no fixed front, and the only thing to control is the motor's throttle. At the Royal Military College of Canada I designed, programmed and built the flight avionics for a 375 g monocopter. The firmware tracks where the vehicle is pointing as it spins and steers it by pulsing the motor at the right moment in each rotation. A Bluetooth link let us watch it in real time. The project ended in a successful test flight.",
     atAGlance: [
       { label: "Vehicle", value: "375 g single-bladed helicopter" },
       { label: "Role", value: "Research Assistant (avionics)" },
-      { label: "Hardware", value: "Arduino-based avionics" },
-      { label: "Telemetry", value: "Bluetooth, real time" },
-      { label: "Outcome", value: "Successful test flight" },
+      { label: "Flight computer", value: "Arduino Nano" },
+      { label: "Sensors", value: "MPU-9250 9-axis IMU (accelerometer, gyroscope, magnetometer)" },
+      { label: "Telemetry", value: "HC-05 Bluetooth to a laptop, about 40 Hz" },
+      { label: "Outcome", value: "Successful test flight, August 2020" },
     ],
     sections: [
       {
-        heading: "Avionics",
+        heading: "Knowing where it's pointing",
         bullets: [
-          "Designed, programmed and manufactured the flight avionics.",
-          "Calibrated the onboard IMU.",
-          "Built a Bluetooth data-acquisition link for real-time monitoring of the vehicle.",
+          "Wrote the flight firmware for an Arduino Nano and an MPU-9250 9-axis IMU, building on an open-source sensor driver.",
+          "Calibrated the IMU at every start-up: a self-test against factory trim values, accelerometer and gyro bias removal, and the magnetometer's factory sensitivity plus offsets I measured by hand.",
+          "Fused all nine axes with a Mahony filter into yaw, pitch and roll, with yaw corrected for local magnetic declination. The magnetometer heading tells the steering logic where the blade is in each rotation.",
         ],
         media: [
           {
@@ -575,18 +770,42 @@ export const PROJECTS: Project[] = [
         ],
       },
       {
-        heading: "Test automation",
+        heading: "Steering something that spins",
+        body: "With one blade and one motor, thrust is the only control. To move in a direction, the firmware cuts thrust during a 60° slice of every rotation, so the average push over a rotation is uneven and carries the vehicle that way.",
+        bullets: [
+          "Turns the pilot's stick into a target direction, and cuts more thrust the further the stick is pushed.",
+          "Predicts when the blade will reach the target heading from the current heading and gyro spin rate, starting 40 ms early to cover actuator lag.",
+          "Reads three channels from a standard RC receiver with pin-change interrupts on the Nano's port registers. Each pulse is timed to the microsecond without blocking the sensor loop.",
+          "A button-driven routine at power-up records each stick's end points, so a transmitter can be calibrated in the field.",
+          "Also wrote a Python keyboard controller that sends direction and throttle commands over Bluetooth every 100 ms.",
+          "Drafted an automatic hover-hold loop, a PID controller on accelerometer moving averages using a small moving-average library I wrote. It wasn't enabled for the test flight.",
+        ],
+      },
+      {
+        heading: "Watching it in real time",
+        bullets: [
+          "An HC-05 Bluetooth module streams timestamped accelerometer, gyro, magnetometer and attitude readings at about 40 Hz.",
+          "A Python logger on the laptop saves each session to CSV, and a plotting script turns it into graphs for review.",
+          "Logged 11 test sessions over three days in late August 2020. On a powered run the body spun steadily at 1,000–1,150 °/s, about three turns a second.",
+          "Wrote setup notes for the Nano and HC-05 so the next student could pick it up: the voltage divider for the radio's input, the serial pins it shares with uploads, and AT-command configuration.",
+        ],
+      },
+      {
+        heading: "Wind-tunnel testing",
         bullets: [
           "Automated wind-tunnel data acquisition with a custom script, saving 2 hours of labour per run and eliminating operator error.",
+          "Wrote a step-by-step procedure for pressure-sensitive paint (PSP) measurements on airfoils: camera filters, UV lighting, background, wind-off and wind-on images, and image processing with ImageMagick when the vendor's tool wasn't licensed.",
         ],
       },
     ],
     demonstrates: [
       "Flight avionics design, from board to firmware",
-      "IMU calibration and real-time telemetry",
-      "Test automation that saves time and removes human error",
+      "IMU calibration, sensor fusion and attitude estimation",
+      "Interrupt-driven embedded firmware",
+      "Control of an unconventional vehicle",
+      "Real-time telemetry and test automation",
     ],
-    stack: ["Arduino", "C/C++", "IMU", "Bluetooth"],
+    stack: ["Arduino Nano", "C/C++", "MPU-9250 IMU", "Mahony filter", "HC-05 Bluetooth", "Python", "pySerial"],
     media: {
       type: "video",
       src: "/projects/monocopter_testflight.mp4",
@@ -763,7 +982,7 @@ export const PROJECTS: Project[] = [
         external: true,
       },
     ],
-    featured: false,
+    featured: true,
   },
   {
     slug: "bio-inspired-swimmer-control",
@@ -880,7 +1099,7 @@ export const PROJECTS: Project[] = [
       caption: "Simulated swimmer under speed and heading control",
     },
     links: [],
-    featured: false,
+    featured: true,
   },
   {
     slug: "bio-inspired-heat-fin",
@@ -1056,44 +1275,110 @@ export const PROJECTS: Project[] = [
     title: "Optical Blood Pressure Monitor",
     shortTitle: "Blood pressure monitor",
     status: "Undergraduate design thesis",
-    period: "2020",
+    period: "2018–2019",
     category: "research",
     metaLine: "Queen's University, Engineering Physics",
     teaser:
-      "Designed and prototyped a lightweight, low-cost ambulatory monitor that measures blood pressure optically instead of with a cuff and stethoscope.",
+      "Designed a cuffless, wrist-worn monitor that estimates blood pressure from an optical pulse signal, and built the signal processing and neural network to test the idea on 653 recordings.",
     overview:
-      "The traditional way to measure blood pressure uses a cuff and a stethoscope, which is hard to do on the move. For my Engineering Physics design thesis I designed and prototyped a lightweight, low-cost ambulatory monitor that measures blood pressure optically, with a machine learning model turning the signal into a reading.",
+      "Cuff monitors are bulky, inflate over and over, and usually capture only a single day. For my Engineering Physics thesis, an eight-month research and design project, I designed a wristband that measures blood pressure optically every 20 minutes, day and night, with no cuff. I compared four cuffless sensing methods, specified the hardware down to a $44 parts list, and wrote the Python pipeline that cleans the optical signal, extracts its features and predicts blood pressure with a neural network.",
     atAGlance: [
-      { label: "Context", value: "4th-year design thesis, Queen's Engineering Physics" },
-      { label: "Sensing", value: "Optical" },
-      { label: "Model", value: "ML trained on an open-source ECG dataset" },
+      { label: "Context", value: "8-month design thesis, Queen's Engineering Physics" },
+      { label: "Sensing", value: "Reflectance PPG: 940 nm LED and two photodiodes over the radial artery" },
+      { label: "Data", value: "653 PPG recordings from 219 patients (open PPG-BP dataset)" },
+      { label: "Model", value: "Keras network, two hidden layers (17 and 12 nodes)" },
+      { label: "Error", value: "Diastolic 8.2 ± 6.8 mmHg, systolic 13.3 ± 11.3 mmHg" },
+      { label: "Design budget", value: "About $44 in parts, 2.2 mW average, ~5 days per charge" },
     ],
     sections: [
       {
-        heading: "Hardware",
+        heading: "Choosing how to sense it",
+        body: "I compared four cuffless methods against the design goals: magnetic sensing of blood flow (GMR), photoplethysmography (PPG), ultrasound time of flight and Doppler ultrasound. The two ultrasound methods lost on cost, complexity and the need for coupling gel. PPG beat GMR because the research behind it is stronger, it costs less and it doesn't pick up noise from the Earth's magnetic field. PPG is the optical pulse sensing already used in pulse oximeters and fitness watches.",
+      },
+      {
+        heading: "A wristband design",
         bullets: [
-          "Designed and prototyped a lightweight, low-cost ambulatory blood pressure monitor.",
-          "TODO: Sensor and board used in the prototype.",
+          "Reflectance PPG worn on the inside of the wrist, over the radial artery, which sits only about 2.7 mm below the skin.",
+          "A 940 nm near-infrared LED sits between two photodiodes spaced 1–2 cm along the artery. The delay between their signals gives the pulse transit time, one of the strongest known indicators of blood pressure.",
+          "Near-infrared reaches deeper than green light, so the signal comes from the artery rather than surface capillaries. It is also less sensitive to contact pressure and more consistent across skin tones.",
+          "An accelerometer on the sensor module measures wrist motion, so readings taken during movement can be corrected or flagged.",
+          "Analog gain of about 1000 and a 0.5–12 Hz band-pass filter feed an Arduino Nano. Readings appear briefly on an OLED display and are logged with the date and time to a microSD card.",
         ],
       },
       {
-        heading: "Signal to reading",
+        heading: "Power, storage and cost",
         bullets: [
-          "Trained an ML model on an open-source ECG dataset to predict blood pressure.",
+          "A reading every 20 minutes from a 10 s signal, with the LED and display switched off between readings: 2.2 mW average and 52 mA peak.",
+          "Two 60 mAh LiPo cells give about 5 days per charge. The goal was one full day.",
+          "A week of readings is about 25 KB, so a 1 MB microSD card is plenty.",
+          "The sample parts list totals about $44, at the low end of the $30–200 range of existing monitors.",
+        ],
+      },
+      {
+        heading: "Cleaning the signal",
+        body: "A physical prototype was outside the thesis scope, so I developed and tested the processing on an open dataset built for PPG blood pressure research. It has 2.1 s recordings sampled at 1 kHz, each paired with cuff readings and patient information.",
+        bullets: [
+          "A moving average blunted the sharp systolic peak. A Savitzky–Golay filter (window 99, order 2) removed the noise and kept the waveform's shape.",
+          "Smoothed first and second derivatives locate the diastolic peak and the dicrotic notch after each systolic peak.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/blood-pressure-monitor/filter-comparison.png",
+            alt: "Raw PPG pulse with a Savitzky–Golay filtered curve that follows the peak and a moving average curve that flattens it",
+            width: 712,
+            height: 526,
+            caption: "Savitzky–Golay (black) keeps the peak that the moving average (red) flattens",
+          },
+        ],
+      },
+      {
+        heading: "From features to a prediction",
+        bullets: [
+          "Pulled features from each waveform: systolic peak height, augmentation index (diastolic peak over systolic peak), systolic-to-diastolic and systolic-to-notch spacing, and pulse width at half maximum.",
+          "Combined these with each patient's sex, age, weight, BMI and heart rate, normalised the inputs and shuffled them.",
+          "Trained separate Keras networks for systolic and diastolic pressure: two hidden layers (sigmoid, then ELU), stochastic gradient descent with momentum and gradient clipping, and a 70/30 train/validation split.",
+          "Tuned the layer sizes and learning parameters to 17 and 12 nodes, a learning rate of 0.01 and a clipping value of 1.",
+        ],
+      },
+      {
+        heading: "Results",
+        body: "The networks predicted diastolic pressure to within 8.2 ± 6.8 mmHg and systolic to within 13.3 ± 11.3 mmHg. That falls short of the 5 ± 8 mmHg AAMI standard for clinical monitors. Plotting each feature against blood pressure showed why: the dataset is small and noisy, and it has no pulse transit time, the signal the two-photodiode design was built to capture.",
+        media: [
+          {
+            type: "image",
+            src: "/projects/blood-pressure-monitor/training-curves.png",
+            alt: "Mean absolute error against training epoch for the systolic and diastolic networks, with train and validation curves",
+            width: 712,
+            height: 268,
+            caption: "Training and validation error: systolic (left), diastolic (right)",
+          },
+        ],
+      },
+      {
+        heading: "What I'd do next",
+        bullets: [
+          "Record a dataset with pulse transit time from the two-photodiode sensor and retrain on it.",
+          "Build the physical prototype and test the accelerometer motion correction.",
+          "Cut the peak current draw so a smaller battery fits in the band.",
+          "Build a phone app that combines readings from many days into a long-term blood pressure profile.",
         ],
       },
     ],
     demonstrates: [
-      "Sensor hardware prototyping",
-      "Building a full pipeline from raw signal to a useful measurement",
+      "Choosing a sensing method against design requirements",
+      "Biomedical signal processing: filtering and peak and feature detection",
+      "Training and tuning a neural network regression model",
+      "Power, storage and cost budgeting for a wearable",
+      "Designing to a medical device standard (AAMI)",
     ],
-    stack: ["Hardware prototyping", "Optical sensing", "Python", "Keras"],
+    stack: ["Python", "NumPy", "SciPy", "pandas", "Keras / TensorFlow", "Matplotlib", "Optical sensing (PPG)"],
     media: {
       type: "image",
-      src: "/projects/BP_Schematic.png",
-      alt: "A schematic of an optical blood pressure monitor",
-      width: 256,
-      height: 202,
+      src: "/projects/blood-pressure-monitor/sensor-layout.png",
+      alt: "Schematic of the sensor: an infrared LED between two photodiodes above an artery, with an accelerometer beside them",
+      width: 712,
+      height: 471,
     },
     links: [
       {
@@ -1101,15 +1386,216 @@ export const PROJECTS: Project[] = [
         href: "https://github.com/griffstaples/EngPhysThesis",
         external: true,
       },
+      {
+        label: "Read the thesis (PDF)",
+        href: "https://github.com/griffstaples/EngPhysThesis/blob/master/Design%20of%20a%20New%20Blood%20Pressure%20Monitor.pdf",
+        external: true,
+      },
     ],
     featured: false,
   },
 
-  // ───────────────────────── Software systems ─────────────────────────
+  // ──────────────────────── Software engineering work ────────────────────────
+  {
+    slug: "ethicsai",
+    title: "ethicsAI",
+    status: "In progress",
+    period: "Aug 2026 – Present",
+    category: "work",
+    metaLine: "Graduate Academic Assistant – Software Engineer · UBC",
+    teaser:
+      "An LLM-powered retrieval-augmented generation (RAG) application for teaching ethics to engineering students.",
+    overview:
+      "ethicsAI is a UBC project building an LLM-powered retrieval-augmented generation (RAG) application for teaching ethics to engineering students. I work on it as a software engineer alongside my MASc research.",
+    atAGlance: [
+      { label: "Role", value: "Graduate Academic Assistant – Software Engineer" },
+      { label: "Organization", value: "University of British Columbia" },
+      { label: "Application", value: "LLM-powered RAG tool for engineering ethics teaching" },
+    ],
+    sections: [
+      {
+        heading: "What I'm building",
+        bullets: [
+          "An LLM-powered RAG application that engineering students use to learn ethics.",
+          "TODO: what you own on the project (retrieval pipeline, backend, front end, evaluation) and the stack it runs on.",
+        ],
+      },
+    ],
+    demonstrates: ["LLM and RAG application development"],
+    stack: ["LLMs", "RAG"],
+    media: {
+      type: "image",
+      src: "/projects/ethicsai/ethicsai-logo.png",
+      alt: "ethicsAI wordmark",
+      width: 240,
+      height: 240,
+    },
+    links: [],
+    featured: false,
+  },
+  {
+    slug: "key-living",
+    title: "Backend Engineering at Key Living",
+    shortTitle: "Key Living backend",
+    status: "Sole developer",
+    period: "Dec 2023 – Aug 2025",
+    category: "work",
+    metaLine: "Senior Software Engineer · Key Living Inc.",
+    teaser:
+      "Sole developer on the company backend: added Google Cloud Pub/Sub messaging that cut endpoint request times by up to 80%, and overhauled the test suite.",
+    overview:
+      "At Key Living I was the only software developer, responsible for maintaining and growing the company's backend. The two biggest changes I made were moving work onto a publish/subscribe messaging service on Google Cloud, and overhauling a slow, memory-hungry test suite.",
+    atAGlance: [
+      { label: "Role", value: "Senior Software Engineer, sole developer" },
+      { label: "Scope", value: "The company's backend" },
+      { label: "Endpoint latency", value: "Up to 80% lower" },
+      { label: "Tests", value: "Coverage +10% · run time −60% · heap usage −75%" },
+    ],
+    sections: [
+      {
+        heading: "Messaging on Google Cloud",
+        bullets: [
+          "Integrated a publish/subscribe messaging service on Google Cloud.",
+          "Cut endpoint request times by up to 80%.",
+        ],
+      },
+      {
+        heading: "Testing overhaul",
+        bullets: [
+          "Led a testing overhaul that raised coverage by 10%.",
+          "Cut total test run time by 60% and heap usage by 75%.",
+        ],
+      },
+    ],
+    demonstrates: [
+      "Owning a production backend end to end",
+      "Asynchronous messaging design",
+      "Test infrastructure and performance work",
+    ],
+    stack: ["Google Cloud", "Pub/Sub", "Test infrastructure"],
+    media: {
+      type: "image",
+      src: "/projects/key-living/key-logo.png",
+      alt: "Key logo",
+      width: 240,
+      height: 240,
+    },
+    links: [],
+    featured: false,
+  },
+  {
+    slug: "properly",
+    title: "Software Development at Properly",
+    shortTitle: "Properly",
+    status: "Industry",
+    period: "Sept 2021 – Nov 2022",
+    category: "work",
+    metaLine: "Intermediate Software Developer · Properly Inc.",
+    teaser:
+      "Led TypeScript adoption across the codebase and built a notification management system that ended support requests about notification settings.",
+    overview:
+      "At Properly I led the move of the codebase to TypeScript, from writing the standards to supporting its adoption across the company. I also built a notification management system and organized the cross-team meetings that started several refactoring efforts.",
+    atAGlance: [
+      { label: "Role", value: "Intermediate Software Developer" },
+      { label: "Language migration", value: "TypeScript, adopted company-wide" },
+      { label: "Notification settings", value: "Support requests eliminated" },
+    ],
+    sections: [
+      {
+        heading: "TypeScript adoption",
+        bullets: [
+          "Led the integration of TypeScript into the codebase.",
+          "Wrote the standards and supported adoption across the company.",
+        ],
+      },
+      {
+        heading: "Notification management",
+        bullets: [
+          "Built a notification management system that eliminated support requests about notification settings.",
+        ],
+      },
+      {
+        heading: "Refactoring across teams",
+        bullets: [
+          "Organized and co-chaired cross-team meetings that launched multiple refactoring initiatives.",
+        ],
+      },
+    ],
+    demonstrates: [
+      "Leading a codebase-wide migration",
+      "Coordinating work across teams",
+    ],
+    stack: ["TypeScript", "JavaScript"],
+    media: {
+      type: "image",
+      src: "/projects/properly/properly-logo.jpg",
+      alt: "Properly logo",
+      width: 200,
+      height: 200,
+    },
+    links: [],
+    featured: false,
+  },
+  {
+    slug: "mda-microprep",
+    title: "MicroPREP Centrifuge Control Software",
+    shortTitle: "MicroPREP centrifuge (MDA)",
+    status: "Industry · Space hardware",
+    period: "Jan – Sept 2021",
+    category: "work",
+    metaLine: "Junior Member of Technical Staff – Software Development · MDA",
+    teaser:
+      "High-reliability control software and operator GUI for MDA's MicroPREP centrifuge, built for the International Space Station.",
+    overview:
+      "MicroPREP is Canadian lab-on-a-chip technology from the National Research Council Canada and the Canadian Space Agency. It isolates DNA, proteins or rare cells from small blood samples (0.05–0.3 mL) by spinning them through microfluidic chips. The CSA contracted MDA to build a dedicated centrifuge so MicroPREP can run on the International Space Station. At MDA I developed the centrifuge's control software and the GUI used to operate it.",
+    atAGlance: [
+      { label: "Role", value: "Junior Member of Technical Staff – Software Development" },
+      { label: "Hardware", value: "Dedicated centrifuge for MicroPREP, built for the ISS" },
+      { label: "Customer", value: "Canadian Space Agency" },
+      { label: "Partners", value: "NRC (MicroPREP chips), Starfish Medical (ISS adaptation)" },
+    ],
+    sections: [
+      {
+        heading: "Centrifuge control software",
+        bullets: [
+          "Developed high-reliability control software for the MicroPREP centrifuge.",
+          "Developed the GUI used to operate the centrifuge reliably.",
+        ],
+      },
+      {
+        heading: "Canadarm3",
+        bullets: [
+          "Supported the design of the ground and flight network architecture for Canadarm3 on the Lunar Gateway.",
+        ],
+      },
+    ],
+    demonstrates: [
+      "High-reliability control software for flight hardware",
+      "Operator interface design",
+      "Ground and flight network architecture",
+    ],
+    stack: ["Control software", "GUI development", "Network architecture"],
+    media: {
+      type: "placeholder",
+      placeholderLabel: "Photo of the MicroPREP centrifuge or its operator GUI (check MDA/CSA rules before publishing)",
+      width: 1200,
+      height: 750,
+    },
+    links: [
+      {
+        label: "MicroPREP at the Canadian Space Agency",
+        href: "https://www.asc-csa.gc.ca/eng/sciences/microprep.asp",
+        external: true,
+      },
+    ],
+    featured: true,
+  },
+
+  // ───────────────────────── Software side projects ─────────────────────────
   {
     slug: "comment-explorer",
     title: "Comment Explorer",
-    status: "Live · 0 → 85 users",
+    status: "Retired · 0 → 85 users",
     period: "2023",
     category: "software",
     metaLine: "Founder & developer, self-employed",
@@ -1144,15 +1630,13 @@ export const PROJECTS: Project[] = [
       width: 300,
       height: 238,
     },
-    links: [
-      { label: "Try it live", href: "https://www.commentexplorer.com", external: true },
-    ],
+    links: [],
     featured: false,
   },
   {
     slug: "embedding-dictionary",
     title: "Embedding Dictionary",
-    status: "Live",
+    status: "Retired",
     period: "2023",
     category: "software",
     metaLine: "Self-directed",
@@ -1182,54 +1666,7 @@ export const PROJECTS: Project[] = [
       width: 300,
       height: 238,
     },
-    links: [
-      {
-        label: "Try it live",
-        href: "https://www.embeddingdictionary.com",
-        external: true,
-      },
-    ],
-    featured: false,
-  },
-  {
-    slug: "crypto-currency-trader",
-    title: "Crypto-Currency Trader",
-    status: "Personal project",
-    category: "software",
-    metaLine: "Self-directed",
-    teaser:
-      "An automated bot that trades cryptocurrency through Binance's API, following an algorithmic strategy driven by a Keras model.",
-    overview:
-      "An automated trading bot built on Binance's API. It follows an algorithmic strategy, with a model trained in Keras driving trade decisions.",
-    atAGlance: [
-      { label: "Interface", value: "Binance API" },
-      { label: "Model", value: "Keras" },
-    ],
-    sections: [
-      {
-        heading: "How it works",
-        bullets: [
-          "Trades through Binance's API without manual input.",
-          "Trade decisions are driven by a model trained in Keras.",
-        ],
-      },
-    ],
-    demonstrates: ["Automated decision loops against a live external system", "Applied ML"],
-    stack: ["Python", "Keras", "Binance API"],
-    media: {
-      type: "image",
-      src: "/projects/CryptoDiagram.png",
-      alt: "A schematic of the cryptocurrency trading software",
-      width: 256,
-      height: 207,
-    },
-    links: [
-      {
-        label: "View the repo",
-        href: "https://github.com/griffstaples/CryptocurrencyTrader",
-        external: true,
-      },
-    ],
+    links: [],
     featured: false,
   },
 ];

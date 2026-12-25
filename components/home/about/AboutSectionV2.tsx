@@ -34,24 +34,14 @@ const AboutContainer = styled.div`
   padding: 0 16px;
 `;
 
-const Banner = styled.div`
+const Banner = styled.img`
+  display: block;
+  width: 100%;
   aspect-ratio: 16 / 8;
+  object-fit: cover;
+  object-position: center 40%;
   border-radius: 6px;
-  border: 1px dashed ${Colours.GunMetalBlue};
-  background-color: ${Colours.BackgroundColorDark};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 20px;
   margin-bottom: 28px;
-`;
-
-const BannerLabel = styled.span`
-  font-family: ${sourceCodePro.style.fontFamily};
-  font-size: 12px;
-  color: ${Colours.TextDim};
-  line-height: 1.6;
 `;
 
 const DescriptionText = styled.p`
@@ -126,12 +116,13 @@ const AboutSectionV2: React.FC = () => {
     <AboutContainer>
       <SectionLabel id="about-title">About</SectionLabel>
 
-      <Banner>
-        <BannerLabel>
-          [ Wide field photo — e.g. on the water, mid-deployment, not a
-          studio headshot ]
-        </BannerLabel>
-      </Banner>
+      <Banner
+        src="/about/griffin-field.jpg"
+        alt="Griffin in a life jacket aboard a survey boat, with the ocean and mountains behind him"
+        width={1600}
+        height={720}
+        loading="lazy"
+      />
 
       <DescriptionText>
         I&apos;m an MASc candidate in Electrical and Computer Engineering at
