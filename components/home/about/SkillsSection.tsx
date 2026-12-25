@@ -30,29 +30,9 @@ const RELATED_LINKS = [
   },
 ];
 
-const AboutContainer = styled.div`
+// Skills and links — the photo and bio now open the page (IntroSection).
+const SkillsContainer = styled.div`
   padding: 0 16px;
-`;
-
-const Banner = styled.img`
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 8;
-  object-fit: cover;
-  object-position: center 40%;
-  border-radius: 6px;
-  margin-bottom: 28px;
-`;
-
-const DescriptionText = styled.p`
-  margin: 0 0 18px 0;
-  font-size: 15.5px;
-  line-height: 1.7;
-  color: ${Colours.TextMuted};
-
-  &:last-child {
-    margin-bottom: 0;
-  }
 `;
 
 const MiniLabel = styled.h2`
@@ -111,36 +91,10 @@ const LinkArrow = styled.span.attrs({ className: "arrow" })`
   color: ${Colours.TextDim};
 `;
 
-const AboutSectionV2: React.FC = () => {
+const SkillsSection: React.FC = () => {
   return (
-    <AboutContainer>
-      <SectionLabel id="about-title">About</SectionLabel>
-
-      <Banner
-        src="/about/griffin-field.jpg"
-        alt="Griffin in a life jacket aboard a survey boat, with the ocean and mountains behind him"
-        width={1600}
-        height={720}
-        loading="lazy"
-      />
-
-      <DescriptionText>
-        I&apos;m an MASc candidate in Electrical and Computer Engineering at
-        UBC&apos;s Marine Robotics Lab, where I design, build and
-        field-deploy robotic systems — from an underwater ROV fielded with
-        the Sc&apos;ianew First Nation to a bio-inspired surface vehicle.
-      </DescriptionText>
-      <DescriptionText>
-        Before robotics, I spent nearly five years as a professional
-        software developer across aerospace, FinTech and PropTech, including
-        flight control software for a centrifuge on the ISS.
-      </DescriptionText>
-      <DescriptionText>
-        I&apos;m a born and raised Vancouverite, and I&apos;m currently
-        seeking hands-on robotics roles — open to field work.
-      </DescriptionText>
-
-      <MiniLabel>Skills</MiniLabel>
+    <SkillsContainer>
+      <SectionLabel id="skills-title">Skills</SectionLabel>
       <MutedTagList tags={TAG_NAMES} />
 
       <MiniLabel>Elsewhere</MiniLabel>
@@ -156,8 +110,8 @@ const AboutSectionV2: React.FC = () => {
           </LinkRow>
         ))}
       </LinksColumn>
-    </AboutContainer>
+    </SkillsContainer>
   );
 };
 
-export default AboutSectionV2;
+export default SkillsSection;
