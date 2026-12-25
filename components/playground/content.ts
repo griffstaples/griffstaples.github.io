@@ -172,38 +172,263 @@ export const BOARD = {
 };
 
 export const NODES: NodeDef[] = [
-  { id: "battery", title: "Battery", subtitle: "4S LiPo · 14.8 V", x: 30, y: 30, w: 190, h: 90, portrait: { x: 46, y: 16, w: 180, h: 84 } },
-  { id: "power", title: "Power module", subtitle: "PDB + regulator", x: 30, y: 220, w: 190, h: 150, portrait: { x: 46, y: 170, w: 180, h: 130 } },
-  { id: "mcu", title: "Microcontroller", subtitle: "Real-time autopilot", x: 400, y: 30, w: 210, h: 170, portrait: { x: 46, y: 380, w: 180, h: 150 } },
-  { id: "computer", title: "Onboard computer", subtitle: "Edge GPU · Linux", x: 400, y: 330, w: 210, h: 190, portrait: { x: 46, y: 620, w: 180, h: 160 } },
-  { id: "thrusters", title: "Thrusters ×2", subtitle: "Brushless + ESCs", x: 780, y: 30, w: 190, h: 110, portrait: { x: 300, y: 160, w: 160, h: 110 } },
-  { id: "gps", title: "GPS + IMU", subtitle: "Pos. + attitude", x: 780, y: 190, w: 190, h: 80, portrait: { x: 300, y: 440, w: 160, h: 90 } },
-  { id: "camera", title: "Camera", subtitle: "1080p · bow", x: 780, y: 320, w: 190, h: 80, portrait: { x: 300, y: 630, w: 160, h: 80 } },
-  { id: "hydrophone", title: "Hydrophone", subtitle: "+ ADC · 96 kHz", x: 780, y: 440, w: 190, h: 100, portrait: { x: 300, y: 740, w: 160, h: 90 } },
+  {
+    id: "battery",
+    title: "Battery",
+    subtitle: "4S LiPo · 14.8 V",
+    x: 30,
+    y: 30,
+    w: 190,
+    h: 90,
+    portrait: { x: 46, y: 16, w: 180, h: 84 },
+  },
+  {
+    id: "power",
+    title: "Power module",
+    subtitle: "PDB + regulator",
+    x: 30,
+    y: 220,
+    w: 190,
+    h: 150,
+    portrait: { x: 46, y: 170, w: 180, h: 130 },
+  },
+  {
+    id: "mcu",
+    title: "Microcontroller",
+    subtitle: "Real-time autopilot",
+    x: 400,
+    y: 30,
+    w: 210,
+    h: 170,
+    portrait: { x: 46, y: 380, w: 180, h: 150 },
+  },
+  {
+    id: "computer",
+    title: "Onboard computer",
+    subtitle: "Edge GPU · Linux",
+    x: 400,
+    y: 330,
+    w: 210,
+    h: 190,
+    portrait: { x: 46, y: 620, w: 180, h: 160 },
+  },
+  {
+    id: "thrusters",
+    title: "Thrusters ×2",
+    subtitle: "Brushless + ESCs",
+    x: 780,
+    y: 30,
+    w: 190,
+    h: 110,
+    portrait: { x: 300, y: 160, w: 160, h: 110 },
+  },
+  {
+    id: "gps",
+    title: "GPS + IMU",
+    subtitle: "Pos. + attitude",
+    x: 780,
+    y: 190,
+    w: 190,
+    h: 80,
+    portrait: { x: 300, y: 440, w: 160, h: 90 },
+  },
+  {
+    id: "camera",
+    title: "Camera",
+    subtitle: "1080p · bow",
+    x: 780,
+    y: 320,
+    w: 190,
+    h: 80,
+    portrait: { x: 300, y: 630, w: 160, h: 80 },
+  },
+  {
+    id: "hydrophone",
+    title: "Hydrophone",
+    subtitle: "+ ADC · 96 kHz",
+    x: 780,
+    y: 440,
+    w: 190,
+    h: 100,
+    portrait: { x: 300, y: 740, w: 160, h: 90 },
+  },
 ];
 
 export const PORTS: PortDef[] = [
-  { id: "bat.out", node: "battery", label: "OUT", kind: "power", side: "bottom", x: 125, y: 120, portrait: { side: "bottom", x: 136, y: 100 } },
-  { id: "pm.in", node: "power", label: "BATT IN", kind: "power", side: "top", x: 125, y: 220, portrait: { side: "top", x: 136, y: 170 } },
-  { id: "pm.reg", node: "power", label: "5V REG", kind: "power", side: "right", x: 220, y: 275, portrait: { side: "left", x: 46, y: 255, label: "REG" } },
-  { id: "pm.vbat", node: "power", label: "VBAT", kind: "power", side: "right", x: 220, y: 335, portrait: { side: "right", x: 226, y: 255 } },
-  { id: "mcu.pwr", node: "mcu", label: "PWR", kind: "power", side: "left", x: 400, y: 85, portrait: { side: "left", x: 46, y: 430 } },
-  { id: "mcu.pwm", node: "mcu", label: "PWM OUT", kind: "signal", side: "right", x: 610, y: 70, portrait: { side: "right", x: 226, y: 410, label: "PWM" } },
-  { id: "mcu.gps", node: "mcu", label: "GPS", kind: "signal", side: "right", x: 610, y: 150, portrait: { side: "right", x: 226, y: 490 } },
-  { id: "mcu.ser", node: "mcu", label: "SERIAL", kind: "signal", side: "bottom", x: 505, y: 200, portrait: { side: "bottom", x: 136, y: 530 } },
-  { id: "sbc.ser", node: "computer", label: "SERIAL", kind: "signal", side: "top", x: 505, y: 330, portrait: { side: "top", x: 136, y: 620 } },
-  { id: "sbc.pwr", node: "computer", label: "PWR", kind: "power", side: "left", x: 400, y: 395, portrait: { side: "left", x: 46, y: 690 } },
-  { id: "sbc.cam", node: "computer", label: "USB", kind: "signal", side: "right", x: 610, y: 380, portrait: { side: "right", x: 226, y: 680 } },
-  { id: "sbc.aud", node: "computer", label: "I²S AUDIO", kind: "signal", side: "right", x: 610, y: 470, portrait: { side: "right", x: 226, y: 750, label: "I²S" } },
-  { id: "thr.sig", node: "thrusters", label: "PWM IN", kind: "signal", side: "left", x: 780, y: 68, portrait: { side: "bottom", x: 380, y: 270, label: "PWM" } },
-  { id: "thr.pwr", node: "thrusters", label: "VBAT IN", kind: "power", side: "left", x: 780, y: 112, portrait: { side: "top", x: 345, y: 160, label: "VBAT" } },
-  { id: "gps.dat", node: "gps", label: "UART", kind: "signal", side: "left", x: 780, y: 230, portrait: { side: "left", x: 300, y: 490 } },
-  { id: "cam.dat", node: "camera", label: "USB", kind: "signal", side: "left", x: 780, y: 360, portrait: { side: "left", x: 300, y: 680 } },
-  { id: "hyd.dat", node: "hydrophone", label: "I²S", kind: "signal", side: "left", x: 780, y: 480, portrait: { side: "left", x: 300, y: 775 } },
+  {
+    id: "bat.out",
+    node: "battery",
+    label: "OUT",
+    kind: "power",
+    side: "bottom",
+    x: 125,
+    y: 120,
+    portrait: { side: "bottom", x: 136, y: 100 },
+  },
+  {
+    id: "pm.in",
+    node: "power",
+    label: "BATT IN",
+    kind: "power",
+    side: "top",
+    x: 125,
+    y: 220,
+    portrait: { side: "top", x: 136, y: 170 },
+  },
+  {
+    id: "pm.reg",
+    node: "power",
+    label: "5V REG",
+    kind: "power",
+    side: "right",
+    x: 220,
+    y: 275,
+    portrait: { side: "left", x: 46, y: 255, label: "REG" },
+  },
+  {
+    id: "pm.vbat",
+    node: "power",
+    label: "VBAT",
+    kind: "power",
+    side: "right",
+    x: 220,
+    y: 335,
+    portrait: { side: "right", x: 226, y: 255 },
+  },
+  {
+    id: "mcu.pwr",
+    node: "mcu",
+    label: "PWR",
+    kind: "power",
+    side: "left",
+    x: 400,
+    y: 85,
+    portrait: { side: "left", x: 46, y: 430 },
+  },
+  {
+    id: "mcu.pwm",
+    node: "mcu",
+    label: "PWM OUT",
+    kind: "signal",
+    side: "right",
+    x: 610,
+    y: 70,
+    portrait: { side: "right", x: 226, y: 410, label: "PWM" },
+  },
+  {
+    id: "mcu.gps",
+    node: "mcu",
+    label: "GPS",
+    kind: "signal",
+    side: "right",
+    x: 610,
+    y: 150,
+    portrait: { side: "right", x: 226, y: 490 },
+  },
+  {
+    id: "mcu.ser",
+    node: "mcu",
+    label: "SERIAL",
+    kind: "signal",
+    side: "bottom",
+    x: 505,
+    y: 200,
+    portrait: { side: "bottom", x: 136, y: 530 },
+  },
+  {
+    id: "sbc.ser",
+    node: "computer",
+    label: "SERIAL",
+    kind: "signal",
+    side: "top",
+    x: 505,
+    y: 330,
+    portrait: { side: "top", x: 136, y: 620 },
+  },
+  {
+    id: "sbc.pwr",
+    node: "computer",
+    label: "PWR",
+    kind: "power",
+    side: "left",
+    x: 400,
+    y: 395,
+    portrait: { side: "left", x: 46, y: 690 },
+  },
+  {
+    id: "sbc.cam",
+    node: "computer",
+    label: "USB",
+    kind: "signal",
+    side: "right",
+    x: 610,
+    y: 380,
+    portrait: { side: "right", x: 226, y: 680 },
+  },
+  {
+    id: "sbc.aud",
+    node: "computer",
+    label: "I²S AUDIO",
+    kind: "signal",
+    side: "right",
+    x: 610,
+    y: 470,
+    portrait: { side: "right", x: 226, y: 750, label: "I²S" },
+  },
+  {
+    id: "thr.sig",
+    node: "thrusters",
+    label: "PWM IN",
+    kind: "signal",
+    side: "left",
+    x: 780,
+    y: 68,
+    portrait: { side: "bottom", x: 380, y: 270, label: "PWM" },
+  },
+  {
+    id: "thr.pwr",
+    node: "thrusters",
+    label: "VBAT IN",
+    kind: "power",
+    side: "left",
+    x: 780,
+    y: 112,
+    portrait: { side: "top", x: 345, y: 160, label: "VBAT" },
+  },
+  {
+    id: "gps.dat",
+    node: "gps",
+    label: "UART",
+    kind: "signal",
+    side: "left",
+    x: 780,
+    y: 230,
+    portrait: { side: "left", x: 300, y: 490 },
+  },
+  {
+    id: "cam.dat",
+    node: "camera",
+    label: "USB",
+    kind: "signal",
+    side: "left",
+    x: 780,
+    y: 360,
+    portrait: { side: "left", x: 300, y: 680 },
+  },
+  {
+    id: "hyd.dat",
+    node: "hydrophone",
+    label: "I²S",
+    kind: "signal",
+    side: "left",
+    x: 780,
+    y: 480,
+    portrait: { side: "left", x: 300, y: 775 },
+  },
 ];
 
 export const PORT_BY_ID: Record<string, PortDef> = Object.fromEntries(
-  PORTS.map((p) => [p.id, p])
+  PORTS.map((p) => [p.id, p]),
 );
 
 export const GOALS: Array<{ id: GoalId; label: string }> = [
@@ -216,22 +441,75 @@ export const GOALS: Array<{ id: GoalId; label: string }> = [
 ];
 
 export const CONNECTIONS: ConnectionDef[] = [
-  { a: "bat.out", b: "pm.in", kind: "power", goal: "power", log: "Battery → power module. Main bus live at 14.8 V." },
-  { a: "pm.reg", b: "mcu.pwr", kind: "power", goal: "logic", log: "Regulated 5 V → microcontroller. Autopilot booting." },
-  { a: "pm.reg", b: "sbc.pwr", kind: "power", goal: "logic", log: "Regulated rail → onboard computer. Linux is up." },
-  { a: "pm.vbat", b: "thr.pwr", kind: "power", goal: "propulsion", log: "Battery rail → ESCs. Thrusters armed, mind your fingers." },
-  { a: "mcu.pwm", b: "thr.sig", kind: "signal", goal: "propulsion", log: "PWM → ESCs. 1500 µs is neutral." },
-  { a: "mcu.ser", b: "sbc.ser", kind: "signal", goal: "brain", log: "MAVLink link up: computer ⇄ autopilot." },
-  { a: "gps.dat", b: "mcu.gps", kind: "signal", goal: "nav", log: "GPS + IMU → state estimator. 11 satellites, fix acquired." },
-  { a: "cam.dat", b: "sbc.cam", kind: "signal", goal: "perception", log: "Camera → computer. 1080p at 30 fps." },
-  { a: "hyd.dat", b: "sbc.aud", kind: "signal", goal: "perception", log: "Hydrophone → computer. Streaming 96 kHz audio." },
+  {
+    a: "bat.out",
+    b: "pm.in",
+    kind: "power",
+    goal: "power",
+    log: "Battery → power module. Main bus live at 14.8 V.",
+  },
+  {
+    a: "pm.reg",
+    b: "mcu.pwr",
+    kind: "power",
+    goal: "logic",
+    log: "Regulated 5 V → microcontroller. Autopilot booting.",
+  },
+  {
+    a: "pm.reg",
+    b: "sbc.pwr",
+    kind: "power",
+    goal: "logic",
+    log: "Regulated rail → onboard computer. Linux is up.",
+  },
+  {
+    a: "pm.vbat",
+    b: "thr.pwr",
+    kind: "power",
+    goal: "propulsion",
+    log: "Battery rail → ESCs. Thrusters armed, mind your fingers.",
+  },
+  {
+    a: "mcu.pwm",
+    b: "thr.sig",
+    kind: "signal",
+    goal: "propulsion",
+    log: "PWM → ESCs. 1500 µs is neutral.",
+  },
+  {
+    a: "mcu.ser",
+    b: "sbc.ser",
+    kind: "signal",
+    goal: "brain",
+    log: "MAVLink link up: computer ⇄ autopilot.",
+  },
+  {
+    a: "gps.dat",
+    b: "mcu.gps",
+    kind: "signal",
+    goal: "nav",
+    log: "GPS + IMU → state estimator. 11 satellites, fix acquired.",
+  },
+  {
+    a: "cam.dat",
+    b: "sbc.cam",
+    kind: "signal",
+    goal: "perception",
+    log: "Camera → computer. 1080p at 30 fps.",
+  },
+  {
+    a: "hyd.dat",
+    b: "sbc.aud",
+    kind: "signal",
+    goal: "perception",
+    log: "Hydrophone → computer. Streaming 96 kHz audio.",
+  },
 ];
 
 export const connectionKey = (a: string, b: string) => [a, b].sort().join("|");
 
-export const CONNECTION_BY_KEY: Record<string, ConnectionDef> = Object.fromEntries(
-  CONNECTIONS.map((c) => [connectionKey(c.a, c.b), c])
-);
+export const CONNECTION_BY_KEY: Record<string, ConnectionDef> =
+  Object.fromEntries(CONNECTIONS.map((c) => [connectionKey(c.a, c.b), c]));
 
 /**
  * Why a connection is wrong, in one or two friendly sentences. Order
@@ -239,14 +517,17 @@ export const CONNECTION_BY_KEY: Record<string, ConnectionDef> = Object.fromEntri
  */
 export const explainBadConnection = (
   a: PortDef,
-  b: PortDef
+  b: PortDef,
 ): { text: string; smoke: boolean } => {
   const has = (id: string) => a.id === id || b.id === id;
   const nodeHas = (node: ComponentId) => a.node === node || b.node === node;
   const other = (id: string) => (a.id === id ? b : a);
 
   if (a.node === b.node) {
-    return { text: "Connecting a part to itself? Bold, but try wiring it to something else.", smoke: false };
+    return {
+      text: "Connecting a part to itself? Bold, but try wiring it to something else.",
+      smoke: false,
+    };
   }
   if (has("bat.out")) {
     return {
@@ -255,7 +536,10 @@ export const explainBadConnection = (
     };
   }
   if (has("pm.in")) {
-    return { text: "The power module's input comes straight from the battery, nowhere else.", smoke: false };
+    return {
+      text: "The power module's input comes straight from the battery, nowhere else.",
+      smoke: false,
+    };
   }
   if (has("pm.vbat") && (has("mcu.pwr") || has("sbc.pwr"))) {
     return {
@@ -280,10 +564,16 @@ export const explainBadConnection = (
     };
   }
   if (a.kind === "power") {
-    return { text: "Two power inputs connected together: no source, so no current. Feed them from the power module.", smoke: false };
+    return {
+      text: "Two power inputs connected together: no source, so no current. Feed them from the power module.",
+      smoke: false,
+    };
   }
   if (has("cam.dat") && nodeHas("mcu")) {
-    return { text: "A microcontroller can't digest a 1080p video stream. Cameras belong on the onboard computer.", smoke: false };
+    return {
+      text: "A microcontroller can't digest a 1080p video stream. Cameras belong on the onboard computer.",
+      smoke: false,
+    };
   }
   if (has("hyd.dat") && nodeHas("mcu")) {
     return {
@@ -306,14 +596,23 @@ export const explainBadConnection = (
   if (has("mcu.ser") || has("sbc.ser")) {
     const o = has("mcu.ser") ? other("mcu.ser") : other("sbc.ser");
     if (o.node === "camera" || o.node === "hydrophone" || o.node === "gps") {
-      return { text: "Close, but that sensor has its own port. Serial is the computer ⇄ autopilot link.", smoke: false };
+      return {
+        text: "Close, but that sensor has its own port. Serial is the computer ⇄ autopilot link.",
+        smoke: false,
+      };
     }
   }
   const sensors: ComponentId[] = ["camera", "hydrophone", "gps"];
   if (sensors.includes(a.node) && sensors.includes(b.node)) {
-    return { text: "Two sensors talking to each other, and nobody's listening.", smoke: false };
+    return {
+      text: "Two sensors talking to each other, and nobody's listening.",
+      smoke: false,
+    };
   }
-  return { text: "Those two ports don't speak the same protocol.", smoke: false };
+  return {
+    text: "Those two ports don't speak the same protocol.",
+    smoke: false,
+  };
 };
 
 // ───────────────────────── Controllers ─────────────────────────
@@ -330,25 +629,29 @@ export const CONTROLLERS: ControllerInfo[] = [
     id: "teleop",
     name: "Manual (teleop)",
     tag: "Default · you drive",
-    blurb: "WASD, arrow keys or the on-screen pad. Visit the buoys in any order.",
+    blurb:
+      "WASD, arrow keys or the on-screen pad. Visit the buoys in any order.",
   },
   {
     id: "pid",
     name: "PID heading",
     tag: "Classic",
-    blurb: "Points the bow at the next buoy. Tune the gains; the current pushes it off the line.",
+    blurb:
+      "Points the bow at the next buoy. Tune the gains; the current pushes it off the line.",
   },
   {
     id: "pursuit",
     name: "Pure pursuit",
     tag: "Path tracking",
-    blurb: "Chases a point just ahead on the planned line, steering in smooth arcs.",
+    blurb:
+      "Chases a point just ahead on the planned line, steering in smooth arcs.",
   },
   {
     id: "bangbang",
     name: "Bang-bang",
     tag: "Not recommended",
-    blurb: "Full left or full right, nothing in between. Zig-zags. Fun to watch.",
+    blurb:
+      "Full left or full right, nothing in between. Zig-zags. Fun to watch.",
   },
 ];
 
@@ -377,6 +680,6 @@ export const DEATH = {
   title: "You died!",
   text: "The kraken that roams these jagged rocks guards his treasure well.",
   revive: "Revive as an invincible ghost",
-  retry: "Face the Kraken as the sentient, feeling robot that you are",
-  skip: "Skip the rigamarole and tell me about yourself",
+  retry: "Face the Kraken again as the sentient, feeling robot that you are",
+  skip: "Skip the rigamarole and go to the damn website",
 };
