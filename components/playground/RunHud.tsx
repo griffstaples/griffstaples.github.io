@@ -276,6 +276,9 @@ const colourMap = (v: number) => {
   return `rgb(${Math.round(r * 255)},${Math.round(g * 239)},${Math.round(Math.min(b, 1) * 255)})`;
 };
 
+// Pre-built colour lookup so the per-frame loop allocates no strings.
+const PALETTE = Array.from({ length: 64 }, (_, i) => colourMap(i / 63));
+
 const Spectrogram: React.FC<{ world: World }> = ({ world }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
@@ -305,7 +308,7 @@ const Spectrogram: React.FC<{ world: World }> = ({ world }) => {
         if (pingOn && t.pingStrength > 0) {
           v += t.pingStrength * 0.95 * Math.exp(-((b - t.pingBin) ** 2) / 0.6);
         }
-        ctx.fillStyle = colourMap(v);
+        ctx.fillStyle = PALETTE[Math.min(63, Math.max(0, Math.round(v * 63)))];
         ctx.fillRect(W - 1, H - (b + 1) * rowH, 1, rowH + 0.5);
       }
     };

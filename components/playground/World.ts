@@ -12,6 +12,7 @@ import {
   ARRIVAL_RADIUS,
   BoatState,
   Leg,
+  TOP_SPEED,
   autoCommand,
   clamp,
   createBoat,
@@ -29,6 +30,7 @@ import {
   PipDetection,
   TeleopInput,
   Telemetry,
+  WireKind,
   WorldEvent,
 } from "./types";
 
@@ -160,16 +162,41 @@ void main() {
 
 // ───────────────────────── Boat model ─────────────────────────
 
-interface ComponentVisual {
-  meshes: THREE.Mesh[];
-  materials: THREE.MeshStandardMaterial[];
-  anchor: THREE.Vector3; // in boat-local coordinates, where cables attach
-  glow: THREE.Color;
-  wired: boolean;
-  flash: number;
+// A damped spring, for motion that lags and overshoots a little the way a
+// floating hull does.
+class Spring {
+  x = 0;
+  v = 0;
+  constructor(private k: number, private c: number) {}
+  step(target: number, dt: number) {
+    this.v += (this.k * (target - this.x) - this.c * this.v) * dt;
+    this.x += this.v * dt;
+    return this.x;
+  }
 }
 
-const makeMat = (color: string, glow: THREE.Color, opts: Partial<THREE.MeshStandardMaterialParameters> = {}) =>
+// Where cables plug into a component: a point on one of its faces plus the
+// face's outward normal, in boat-body coordinates.
+interface Terminal {
+  p: THREE.Vector3;
+  n: THREE.Vector3;
+  used: number;
+}
+
+interface ComponentVisual {
+  meshes: THREE.Mesh[];
+  base: THREE.Vector3[];
+  materials: THREE.MeshStandardMaterial[];
+  terminals: Terminal[];
+  wired: boolean;
+  flash: number;
+  // 1 → 0 while the part drops into place after being wired.
+  drop: number;
+}
+
+type Part = { geo: THREE.BufferGeometry; color: string; pos: [number, number, number]; rot?: [number, number, number] };
+
+const makeMat = (color: string, glow: THREE.Color) =>
   new THREE.MeshStandardMaterial({
     color,
     roughness: 0.55,
@@ -177,10 +204,50 @@ const makeMat = (color: string, glow: THREE.Color, opts: Partial<THREE.MeshStand
     emissive: glow.clone(),
     emissiveIntensity: 0,
     transparent: true,
-    ...opts,
   });
 
-const buildBoat = () => {
+const terminal = (p: [number, number, number], n: [number, number, number]): Terminal => ({
+  p: new THREE.Vector3(...p),
+  n: new THREE.Vector3(...n),
+  used: 0,
+});
+
+// Soft white dot, shared by the froth particles and light glows.
+const softDotTexture = () => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 32;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.4, "rgba(255,255,255,0.55)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+};
+
+// A dim stripe with one bright band: scrolled along a cable it reads as
+// current flowing through it.
+const pulseTexture = () => {
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 2;
+  const g = c.getContext("2d")!;
+  const grad = g.createLinearGradient(0, 0, 64, 0);
+  grad.addColorStop(0, "rgb(40,40,40)");
+  grad.addColorStop(0.55, "rgb(40,40,40)");
+  grad.addColorStop(0.8, "rgb(255,255,255)");
+  grad.addColorStop(1, "rgb(40,40,40)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 2);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  return tex;
+};
+
+const buildBoat = (dot: THREE.Texture) => {
   const root = new THREE.Group();
   const body = new THREE.Group(); // pitches/rolls with the waves
   root.add(body);
@@ -210,54 +277,91 @@ const buildBoat = () => {
   body.add(deck);
 
   const components = new Map<ComponentId, ComponentVisual>();
-  const add = (
-    id: ComponentId,
-    glow: THREE.Color,
-    anchor: THREE.Vector3,
-    parts: Array<{ geo: THREE.BufferGeometry; color: string; pos: [number, number, number]; rot?: [number, number, number] }>
-  ) => {
-    const visual: ComponentVisual = { meshes: [], materials: [], anchor, glow, wired: true, flash: 0 };
+  const add = (id: ComponentId, glow: THREE.Color, terminals: Terminal[], parts: Part[], parent: THREE.Object3D = body) => {
+    const visual: ComponentVisual = { meshes: [], base: [], materials: [], terminals, wired: true, flash: 0, drop: 0 };
     for (const part of parts) {
       const mat = makeMat(part.color, glow);
       const mesh = new THREE.Mesh(part.geo, mat);
       mesh.position.set(...part.pos);
       if (part.rot) mesh.rotation.set(...part.rot);
-      body.add(mesh);
+      parent.add(mesh);
       visual.meshes.push(mesh);
+      visual.base.push(mesh.position.clone());
       visual.materials.push(mat);
     }
     components.set(id, visual);
   };
 
-  add("computer", CYAN, new THREE.Vector3(0, 0.42, -0.05), [
-    { geo: new THREE.BoxGeometry(0.4, 0.2, 0.34), color: "#39434a", pos: [0, 0.31, -0.05] },
-    { geo: new THREE.BoxGeometry(0.3, 0.02, 0.24), color: "#5a6a74", pos: [0, 0.42, -0.05] },
-  ]);
-  add("battery", POWER, new THREE.Vector3(0.42, 0.3, -0.3), [
-    { geo: new THREE.BoxGeometry(0.2, 0.1, 0.34), color: "#3b3330", pos: [0.42, 0.24, -0.3] },
-  ]);
-  add("power", POWER, new THREE.Vector3(0.42, 0.28, 0.2), [
-    { geo: new THREE.BoxGeometry(0.16, 0.06, 0.18), color: "#4a3c36", pos: [0.42, 0.22, 0.2] },
-  ]);
-  add("mcu", CYAN, new THREE.Vector3(-0.42, 0.28, -0.25), [
-    { geo: new THREE.BoxGeometry(0.17, 0.05, 0.22), color: "#2f3a52", pos: [-0.42, 0.22, -0.25] },
-  ]);
-  add("gps", CYAN, new THREE.Vector3(-0.42, 0.28, 0.25), [
-    { geo: new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), color: "#8a979e", pos: [-0.42, 0.48, 0.25] },
-    { geo: new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), color: "#e6ecee", pos: [-0.42, 0.77, 0.25] },
-  ]);
-  add("camera", CYAN, new THREE.Vector3(0, 0.3, 0.46), [
-    { geo: new THREE.BoxGeometry(0.12, 0.08, 0.08), color: "#222a2e", pos: [0, 0.26, 0.47] },
-    { geo: new THREE.CylinderGeometry(0.028, 0.028, 0.03, 14), color: "#10181b", pos: [0, 0.26, 0.52], rot: [Math.PI / 2, 0, 0] },
-  ]);
-  add("hydrophone", CYAN, new THREE.Vector3(0, 0.2, 0.3), [
-    { geo: new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), color: "#8a979e", pos: [0, -0.25, 0.3] },
-    { geo: new THREE.CapsuleGeometry(0.035, 0.09, 4, 10), color: "#1d2427", pos: [0, -0.72, 0.3] },
-  ]);
+  add(
+    "computer",
+    CYAN,
+    [
+      terminal([0.2, 0.235, -0.05], [1, 0, 0]),
+      terminal([-0.2, 0.235, -0.05], [-1, 0, 0]),
+      terminal([0, 0.235, 0.12], [0, 0, 1]),
+      terminal([0, 0.235, -0.22], [0, 0, -1]),
+    ],
+    [
+      { geo: new THREE.BoxGeometry(0.4, 0.2, 0.34), color: "#39434a", pos: [0, 0.31, -0.05] },
+      { geo: new THREE.BoxGeometry(0.3, 0.02, 0.24), color: "#5a6a74", pos: [0, 0.42, -0.05] },
+    ]
+  );
+  add(
+    "battery",
+    POWER,
+    [terminal([0.32, 0.215, -0.24], [-1, 0, 0]), terminal([0.42, 0.215, -0.13], [0, 0, 1])],
+    [{ geo: new THREE.BoxGeometry(0.2, 0.1, 0.34), color: "#3b3330", pos: [0.42, 0.24, -0.3] }]
+  );
+  add(
+    "power",
+    POWER,
+    [terminal([0.34, 0.21, 0.2], [-1, 0, 0]), terminal([0.42, 0.21, 0.11], [0, 0, -1])],
+    [{ geo: new THREE.BoxGeometry(0.16, 0.06, 0.18), color: "#4a3c36", pos: [0.42, 0.22, 0.2] }]
+  );
+  add(
+    "mcu",
+    CYAN,
+    [terminal([-0.335, 0.21, -0.25], [1, 0, 0]), terminal([-0.42, 0.21, -0.14], [0, 0, 1])],
+    [{ geo: new THREE.BoxGeometry(0.17, 0.05, 0.22), color: "#2f3a52", pos: [-0.42, 0.22, -0.25] }]
+  );
+  // The GPS mast hangs off a pivot so it can sway.
+  const mast = new THREE.Group();
+  mast.position.set(-0.42, 0.2, 0.25);
+  body.add(mast);
+  add(
+    "gps",
+    CYAN,
+    [terminal([-0.4, 0.21, 0.25], [1, 0, 0])],
+    [
+      { geo: new THREE.CylinderGeometry(0.03, 0.04, 0.04, 10), color: "#5d6a70", pos: [0, 0.02, 0] },
+      { geo: new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), color: "#8a979e", pos: [0, 0.28, 0] },
+      { geo: new THREE.CylinderGeometry(0.07, 0.07, 0.04, 16), color: "#e6ecee", pos: [0, 0.57, 0] },
+    ],
+    mast
+  );
+  add(
+    "camera",
+    CYAN,
+    [terminal([0, 0.225, 0.43], [0, 0, -1])],
+    [
+      { geo: new THREE.BoxGeometry(0.12, 0.08, 0.08), color: "#222a2e", pos: [0, 0.26, 0.47] },
+      { geo: new THREE.CylinderGeometry(0.028, 0.028, 0.03, 14), color: "#10181b", pos: [0, 0.26, 0.52], rot: [Math.PI / 2, 0, 0] },
+    ]
+  );
+  add(
+    "hydrophone",
+    CYAN,
+    [terminal([0, 0.215, 0.28], [0, 0, -1])],
+    [
+      { geo: new THREE.CylinderGeometry(0.02, 0.02, 0.03, 10), color: "#5d6a70", pos: [0, 0.215, 0.3] },
+      { geo: new THREE.CylinderGeometry(0.012, 0.012, 0.9, 6), color: "#8a979e", pos: [0, -0.25, 0.3] },
+      { geo: new THREE.CapsuleGeometry(0.035, 0.09, 4, 10), color: "#1d2427", pos: [0, -0.72, 0.3] },
+    ]
+  );
 
-  // Thrusters: a housing under each hull plus a spinning prop.
-  const props: THREE.Group[] = [];
-  const thrusterParts: Array<{ geo: THREE.BufferGeometry; color: string; pos: [number, number, number]; rot?: [number, number, number] }> = [];
+  // Thrusters: a housing under each hull plus a spinning prop. Their cables
+  // land on the stern crossbar, where the leads drop down to the motors.
+  const thrusterParts: Part[] = [];
   for (const side of [1, -1]) {
     thrusterParts.push({
       geo: new THREE.CylinderGeometry(0.06, 0.06, 0.2, 14),
@@ -265,14 +369,22 @@ const buildBoat = () => {
       pos: [0.42 * side, -0.13, -0.66],
       rot: [Math.PI / 2, 0, 0],
     });
+    thrusterParts.push({
+      geo: new THREE.BoxGeometry(0.05, 0.03, 0.05),
+      color: "#2b3236",
+      pos: [0.28 * side, 0.205, -0.42],
+    });
   }
-  add("thrusters", POWER, new THREE.Vector3(0.0, 0.2, -0.5), thrusterParts);
+  add("thrusters", POWER, [terminal([0.28, 0.215, -0.395], [0, 0, 1]), terminal([-0.28, 0.215, -0.395], [0, 0, 1])], thrusterParts);
+
   const propMat = new THREE.MeshStandardMaterial({ color: "#a8b4ba", metalness: 0.6, roughness: 0.3 });
+  const props: THREE.Group[] = [];
   for (const side of [1, -1]) {
     const prop = new THREE.Group();
     for (let b = 0; b < 3; b++) {
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.035, 0.01), propMat);
       blade.position.x = 0.07;
+      blade.rotation.x = 0.35;
       const holder = new THREE.Group();
       holder.rotation.z = (b * Math.PI * 2) / 3;
       holder.add(blade);
@@ -282,8 +394,28 @@ const buildBoat = () => {
     body.add(prop);
     props.push(prop);
   }
+
+  // Navigation lights (red to port, green to starboard, white astern) and
+  // a blinking status LED on the computer.
+  const lights: Array<{ sprite: THREE.Sprite; bulb: THREE.Mesh }> = [];
+  const light = (color: string, pos: [number, number, number], size: number) => {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.018, 8, 6), new THREE.MeshBasicMaterial({ color, toneMapped: false }));
+    bulb.position.set(...pos);
+    const sprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: dot, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })
+    );
+    sprite.scale.setScalar(size);
+    sprite.position.set(...pos);
+    body.add(bulb, sprite);
+    lights.push({ sprite, bulb });
+  };
+  light("#ff4040", [0.5, 0.21, 0.42], 0.22);
+  light("#40ff7a", [-0.5, 0.21, 0.42], 0.22);
+  light("#ffffff", [0, 0.24, -0.47], 0.2);
+  light("#00efff", [0.14, 0.435, 0.06], 0.12);
+
   // Index 0 = left (+x when facing +z), 1 = right.
-  return { root, body, components, props };
+  return { root, body, components, props, mast, lights };
 };
 
 // ───────────────────────── Buoys ─────────────────────────
@@ -308,7 +440,40 @@ interface BuoyVisual {
   lamp: THREE.MeshStandardMaterial;
   glow: THREE.Sprite;
   label: HTMLDivElement;
+  dist: HTMLElement;
+  distText: string;
 }
+
+interface CableVisual {
+  mesh: THREE.Mesh<THREE.TubeGeometry, THREE.MeshStandardMaterial>;
+  tex: THREE.Texture;
+  kind: WireKind;
+  progress: number; // 0 → 1 as the cable is drawn on
+  delay: number;
+}
+
+const CABLE_SEGMENTS = 64;
+const CABLE_RADIAL = 6;
+
+// Deck-level footprints (x0, x1, z0, z1) that cables route around.
+const FOOTPRINTS: Partial<Record<ComponentId, [number, number, number, number]>> = {
+  computer: [-0.22, 0.22, -0.24, 0.14],
+  battery: [0.31, 0.53, -0.48, -0.12],
+  power: [0.33, 0.51, 0.1, 0.3],
+  mcu: [-0.52, -0.325, -0.37, -0.13],
+  camera: [-0.07, 0.07, 0.42, 0.56],
+  gps: [-0.46, -0.38, 0.21, 0.29],
+};
+
+// Height of a cable resting on the boat: on the deck in the middle, on the
+// hull tops further out.
+const surfaceY = (x: number) => {
+  const t = clamp((Math.abs(x) - 0.3) / 0.06, 0, 1);
+  const s = t * t * (3 - 2 * t);
+  return 0.217 + (0.166 - 0.217) * s;
+};
+
+const FROTH_COUNT = 260;
 
 // ───────────────────────── World ─────────────────────────
 
@@ -321,9 +486,48 @@ export class World {
   private pipCamera = new THREE.PerspectiveCamera(62, 16 / 10, 0.1, 300);
   private clock = new THREE.Clock();
   private waterMat: THREE.ShaderMaterial;
-  private boat = buildBoat();
+  private dot = softDotTexture();
+  private pulseTex = pulseTexture();
+  private boat = buildBoat(this.dot);
   private buoys: BuoyVisual[] = [];
-  private cables = new Map<string, THREE.Mesh>();
+  private cables = new Map<string, CableVisual>();
+  private cableCount = 0;
+
+  // Hull motion
+  private heave = new Spring(40, 10);
+  private pitch = new Spring(35, 8);
+  private roll = new Spring(30, 6);
+  private mastX = new Spring(70, 3);
+  private mastZ = new Spring(70, 3);
+  private prevU = 0;
+  private accelS = 0;
+  private fov = 50;
+
+  // Prop froth: a ring buffer of particles in one Points draw call.
+  private froth: THREE.Points;
+  private frothPos = new Float32Array(FROTH_COUNT * 3);
+  private frothCol = new Float32Array(FROTH_COUNT * 3);
+  private frothVel = new Float32Array(FROTH_COUNT * 3);
+  private frothAge = new Float32Array(FROTH_COUNT).fill(99);
+  private frothLife = new Float32Array(FROTH_COUNT).fill(1);
+  private frothCursor = 0;
+  private frothAccum = [0, 0];
+  private frothActive = false;
+
+  // Cached layout, so the frame loop never forces a browser reflow.
+  private width = 1;
+  private height = 1;
+  private pipRect: { x: number; y: number; w: number; h: number } | null = null;
+  private pipObserver: ResizeObserver;
+
+  // Adaptive resolution: drop the pixel ratio if frames run long.
+  private maxPixelRatio = 1;
+  private pixelRatio = 1;
+  private frameAvg = 1 / 60;
+  private frameTimer = 0;
+
+  private tmpA = new THREE.Vector3();
+  private tmpB = new THREE.Vector3();
   private trail: THREE.Line;
   private trailPositions: Float32Array;
   private trailCount = 0;
@@ -370,8 +574,15 @@ export class World {
     private labelLayer: HTMLElement,
     private stations: Station[]
   ) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // MSAA is wasted on high-density screens; cap the pixel ratio at 1.5.
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: window.devicePixelRatio < 2,
+      powerPreference: "high-performance",
+    });
+    this.maxPixelRatio = Math.min(window.devicePixelRatio, 1.5);
+    this.pixelRatio = this.maxPixelRatio;
+    this.renderer.setPixelRatio(this.pixelRatio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -429,7 +640,7 @@ export class World {
         uPings: { value: this.pings },
       },
     });
-    const waterGeo = new THREE.PlaneGeometry(420, 420, 280, 280);
+    const waterGeo = new THREE.PlaneGeometry(420, 420, 200, 200);
     waterGeo.rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(waterGeo, this.waterMat);
     water.position.set(12, 0, 45);
@@ -477,6 +688,25 @@ export class World {
     this.pathLine.visible = false;
     this.scene.add(this.pathLine);
 
+    // Prop froth
+    const frothGeo = new THREE.BufferGeometry();
+    frothGeo.setAttribute("position", new THREE.BufferAttribute(this.frothPos, 3));
+    frothGeo.setAttribute("color", new THREE.BufferAttribute(this.frothCol, 3));
+    this.froth = new THREE.Points(
+      frothGeo,
+      new THREE.PointsMaterial({
+        size: 0.2,
+        map: this.dot,
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+      })
+    );
+    this.froth.frustumCulled = false;
+    this.scene.add(this.froth);
+
+    this.pipObserver = new ResizeObserver(() => this.measurePip());
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas.parentElement ?? canvas);
     this.resize();
@@ -507,25 +737,37 @@ export class World {
 
   // Unwired components are ghosted; wired ones are solid and glow briefly.
   setWired(ids: Set<ComponentId>, cables: CableSpec[]) {
+    const instant = this.phase === "landing";
     this.boat.components.forEach((visual, id) => {
       const wired = ids.has(id);
-      if (wired && !visual.wired) visual.flash = 1;
+      if (wired && !visual.wired && !instant) {
+        visual.flash = 1;
+        visual.drop = 1;
+      }
       visual.wired = wired;
     });
     const keep = new Set<string>();
     for (const cable of cables) {
       const key = `${cable.from}>${cable.to}`;
       keep.add(key);
-      if (!this.cables.has(key)) this.addCable(key, cable);
+      if (!this.cables.has(key)) this.addCable(key, cable, instant);
     }
-    this.cables.forEach((mesh, key) => {
+    let removed = false;
+    this.cables.forEach((c, key) => {
       if (!keep.has(key)) {
-        this.boat.body.remove(mesh);
-        mesh.geometry.dispose();
-        (mesh.material as THREE.Material).dispose();
+        this.boat.body.remove(c.mesh);
+        c.mesh.geometry.dispose();
+        c.mesh.material.dispose();
+        c.tex.dispose();
         this.cables.delete(key);
+        removed = true;
       }
     });
+    // Terminal slots are handed out in order, so start over once cables go.
+    if (removed && this.cables.size === 0) {
+      this.boat.components.forEach((v) => v.terminals.forEach((t) => (t.used = 0)));
+      this.cableCount = 0;
+    }
   }
 
   setAllWired(cables: boolean) {
@@ -559,7 +801,10 @@ export class World {
   }
 
   setPipElement(el: HTMLElement | null) {
+    if (this.pipEl) this.pipObserver.unobserve(this.pipEl);
     this.pipEl = el;
+    if (el) this.pipObserver.observe(el);
+    this.measurePip();
   }
 
   // Controllers can be swapped mid-mission, including between manual
@@ -665,7 +910,11 @@ export class World {
     this.disposed = true;
     cancelAnimationFrame(this.raf);
     this.resizeObserver.disconnect();
+    this.pipObserver.disconnect();
     this.buoys.forEach((b) => b.label.remove());
+    this.cables.forEach((c) => c.tex.dispose());
+    this.dot.dispose();
+    this.pulseTex.dispose();
     this.scene.traverse((obj) => {
       const mesh = obj as THREE.Mesh;
       if (mesh.geometry) mesh.geometry.dispose();
@@ -730,23 +979,168 @@ export class World {
       (label.querySelector(".station-name") as HTMLElement).textContent = station.shortTitle;
       label.style.display = "none";
       this.labelLayer.appendChild(label);
-      this.buoys.push({ group, lamp, glow, label });
+      this.buoys.push({ group, lamp, glow, label, dist: label.querySelector(".station-dist") as HTMLElement, distText: "" });
     });
   }
 
-  private addCable(key: string, cable: CableSpec) {
-    const a = this.boat.components.get(cable.from)!.anchor;
-    const b = this.boat.components.get(cable.to)!.anchor;
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    mid.y = Math.max(a.y, b.y) + 0.12 + a.distanceTo(b) * 0.12;
-    const curve = new THREE.CatmullRomCurve3([a.clone(), mid, b.clone()]);
-    const color = cable.kind === "power" ? POWER : CYAN;
-    const mesh = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 24, 0.011, 6, false),
-      new THREE.MeshStandardMaterial({ color: "#111", emissive: color, emissiveIntensity: 1.2 })
-    );
+  // Cables run like real ones: out of a terminal on the facing side of each
+  // part, down onto the deck, around anything in the way, and in.
+  private addCable(key: string, cable: CableSpec, instant: boolean) {
+    const A = this.boat.components.get(cable.from)!;
+    const B = this.boat.components.get(cable.to)!;
+    const centre = (v: ComponentVisual) =>
+      v.terminals.reduce((acc, t) => acc.add(t.p), new THREE.Vector3()).multiplyScalar(1 / v.terminals.length);
+    const pick = (v: ComponentVisual, toward: THREE.Vector3) =>
+      v.terminals.reduce((best, t) => (t.p.distanceTo(toward) < best.p.distanceTo(toward) ? t : best));
+    const ta = pick(A, centre(B));
+    const tb = pick(B, centre(A));
+    // Several cables on one terminal fan out along the face.
+    const slot = (t: Terminal) => {
+      const k = t.used++;
+      const amount = Math.ceil(k / 2) * 0.035 * (k % 2 ? -1 : 1);
+      return t.p.clone().add(new THREE.Vector3(-t.n.z, 0, t.n.x).multiplyScalar(amount));
+    };
+    const pa = slot(ta);
+    const pb = slot(tb);
+    const a1 = pa.clone().addScaledVector(ta.n, 0.06);
+    const b1 = pb.clone().addScaledVector(tb.n, 0.06);
+    a1.y = surfaceY(a1.x);
+    b1.y = surfaceY(b1.x);
+
+    const lane = ((this.cableCount++ % 5) - 2) * 0.012;
+    const dir = b1.clone().sub(a1);
+    const perp = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    const steps = Math.max(2, Math.round(dir.length() / 0.1));
+    const points = [pa, a1];
+    for (let i = 1; i < steps; i++) {
+      const q = a1.clone().lerp(b1, i / steps).addScaledVector(perp, lane * Math.sin((Math.PI * i) / steps));
+      (Object.keys(FOOTPRINTS) as ComponentId[]).forEach((id) => {
+        if (id === cable.from || id === cable.to) return;
+        const [x0, x1, z0, z1] = FOOTPRINTS[id]!;
+        const m = 0.02;
+        if (q.x > x0 - m && q.x < x1 + m && q.z > z0 - m && q.z < z1 + m) {
+          // Step out through the nearest edge.
+          const moves: Array<[number, number]> = [
+            [x0 - m - q.x, 0],
+            [x1 + m - q.x, 0],
+            [0, z0 - m - q.z],
+            [0, z1 + m - q.z],
+          ];
+          const [dx, dz] = moves.reduce((best, mv) => (Math.abs(mv[0] + mv[1]) < Math.abs(best[0] + best[1]) ? mv : best));
+          q.x += dx;
+          q.z += dz;
+        }
+      });
+      q.y = surfaceY(q.x);
+      points.push(q);
+    }
+    points.push(b1, pb);
+
+    const curve = new THREE.CatmullRomCurve3(points, false, "centripetal");
+    const geo = new THREE.TubeGeometry(curve, CABLE_SEGMENTS, 0.0085, CABLE_RADIAL, false);
+    const colour = cable.kind === "power" ? POWER : CYAN;
+    const tex = this.pulseTex.clone();
+    tex.repeat.x = Math.max(1, curve.getLength() / 0.22);
+    tex.needsUpdate = true;
+    const mat = new THREE.MeshStandardMaterial({
+      color: cable.kind === "power" ? "#3a1c16" : "#10292d",
+      roughness: 0.45,
+      metalness: 0.1,
+      emissive: colour,
+      emissiveMap: tex,
+      emissiveIntensity: 1.6,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    if (!instant) geo.setDrawRange(0, 0);
     this.boat.body.add(mesh);
-    this.cables.set(key, mesh);
+    // Wait for the parts to land before the cable snakes across.
+    this.cables.set(key, { mesh, tex, kind: cable.kind, progress: instant ? 1 : 0, delay: instant ? 0 : 0.3 });
+  }
+
+  private updateCables(dt: number) {
+    const load = (Math.abs(this.state.tl) + Math.abs(this.state.tr)) / 2;
+    this.cables.forEach((c) => {
+      if (c.progress < 1) {
+        c.delay -= dt;
+        if (c.delay <= 0) {
+          c.progress = Math.min(1, c.progress + dt * 2.5);
+          const segs = Math.ceil(c.progress * CABLE_SEGMENTS);
+          c.mesh.geometry.setDrawRange(0, segs * CABLE_RADIAL * 6);
+        }
+      }
+      // Power cables pulse harder when the thrusters are pulling current.
+      c.tex.offset.x -= (c.kind === "power" ? 0.5 + load * 3 : 1.2) * dt;
+    });
+  }
+
+  private updateFroth(dt: number, t: number) {
+    const body = this.boat.body;
+    const fx = Math.sin(this.state.psi);
+    const fz = Math.cos(this.state.psi);
+    const thrust = [this.state.tl, this.state.tr];
+    const running = this.phase === "run" || this.phase === "complete";
+    for (let side = 0; side < 2; side++) {
+      const th = Math.abs(thrust[side]);
+      this.frothAccum[side] += running && th > 0.08 ? (35 + 110 * th) * dt : 0;
+      while (this.frothAccum[side] >= 1) {
+        this.frothAccum[side] -= 1;
+        const i = this.frothCursor;
+        this.frothCursor = (i + 1) % FROTH_COUNT;
+        this.tmpA.set(side === 0 ? 0.42 : -0.42, -0.13, -0.84).applyMatrix4(body.matrixWorld);
+        const px = this.tmpA.x + (Math.random() - 0.5) * 0.12;
+        const pz = this.tmpA.z + (Math.random() - 0.5) * 0.12;
+        this.frothPos[i * 3] = px;
+        this.frothPos[i * 3 + 1] = waveHeight(px, pz, t) + 0.04;
+        this.frothPos[i * 3 + 2] = pz;
+        // Prop wash streams aft (forward in reverse), spreading sideways.
+        const back = -Math.sign(thrust[side]) * (0.8 + 1.6 * th);
+        const spread = (Math.random() - 0.5) * 1.0;
+        this.frothVel[i * 3] = fx * back + fz * spread;
+        this.frothVel[i * 3 + 1] = 0.2 + Math.random() * 0.3;
+        this.frothVel[i * 3 + 2] = fz * back - fx * spread;
+        this.frothAge[i] = 0;
+        this.frothLife[i] = 0.6 + Math.random() * 0.6;
+        this.frothActive = true;
+      }
+    }
+    if (!this.frothActive) return;
+
+    let alive = false;
+    const drag = Math.exp(-dt * 2.5);
+    for (let i = 0; i < FROTH_COUNT; i++) {
+      const j = i * 3;
+      if (this.frothAge[i] >= this.frothLife[i]) {
+        this.frothCol[j] = this.frothCol[j + 1] = this.frothCol[j + 2] = 0;
+        continue;
+      }
+      alive = true;
+      const age = (this.frothAge[i] += dt);
+      this.frothVel[j] *= drag;
+      this.frothVel[j + 2] *= drag;
+      this.frothVel[j + 1] -= 1.4 * dt;
+      const x = (this.frothPos[j] += this.frothVel[j] * dt);
+      const z = (this.frothPos[j + 2] += this.frothVel[j + 2] * dt);
+      this.frothPos[j + 1] = Math.max(this.frothPos[j + 1] + this.frothVel[j + 1] * dt, waveHeight(x, z, t) + 0.02);
+      const f = Math.max(0, 1 - age / this.frothLife[i]);
+      this.frothCol[j] = this.frothCol[j + 1] = this.frothCol[j + 2] = f * f * 0.65;
+    }
+    this.froth.geometry.attributes.position.needsUpdate = true;
+    this.froth.geometry.attributes.color.needsUpdate = true;
+    // One last upload with everything faded out, then go quiet.
+    this.frothActive = alive;
+  }
+
+  private measurePip() {
+    if (!this.pipEl) {
+      this.pipRect = null;
+      return;
+    }
+    const rect = this.pipEl.getBoundingClientRect();
+    const host = this.canvas.getBoundingClientRect();
+    this.pipRect =
+      rect.width > 0 && rect.height > 0
+        ? { x: rect.left - host.left, y: host.bottom - rect.bottom, w: rect.width, h: rect.height }
+        : null;
   }
 
   private addPing(x: number, z: number, strength: number) {
@@ -784,9 +1178,12 @@ export class World {
     const w = parent.clientWidth;
     const h = parent.clientHeight;
     if (!w || !h) return;
+    this.width = w;
+    this.height = h;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.measurePip();
   }
 
   private stepSim(dt: number) {
@@ -866,43 +1263,68 @@ export class World {
     }
   }
 
-  private updateBoatVisual(t: number) {
-    const { root, body, components, props } = this.boat;
-    const x = this.state.x;
-    const z = this.state.z;
-    root.position.set(x, waveHeight(x, z, t) * 0.8 + 0.02, z);
-    root.rotation.y = this.state.psi;
+  private updateBoatVisual(t: number, dt: number) {
+    const { root, body, components, props, mast, lights } = this.boat;
+    const { x, z, u, r, psi } = this.state;
+    const speed = clamp(u / TOP_SPEED, 0, 1);
+    const accel = (u - this.prevU) / Math.max(dt, 1e-3);
+    this.prevU = u;
+    this.accelS += (clamp(accel, -8, 8) - this.accelS) * Math.min(1, dt * 6);
+
+    // Heave rides the waves with a little lag and lifts as the hull gets
+    // up to speed.
+    root.position.set(x, this.heave.step(waveHeight(x, z, t) * 0.8 + 0.02 + speed * 0.035, dt), z);
+    const idleSway = this.phase === "run" ? 0 : Math.sin(t * 0.35) * 0.06;
+    root.rotation.y = psi + idleSway;
+
     const slope = waveSlope(x, z, t);
-    const c = Math.cos(this.state.psi);
-    const s = Math.sin(this.state.psi);
-    // Slope along the bow → pitch; across → roll. Plus a little squat
-    // under thrust.
+    const c = Math.cos(psi);
+    const s = Math.sin(psi);
     const along = slope.dx * s + slope.dz * c;
     const across = slope.dx * c - slope.dz * s;
-    body.rotation.x = -along * 0.8 - this.state.u * 0.012;
-    body.rotation.z = across * 0.8 + this.state.r * 0.05;
+    // Bow lifts under acceleration and at speed; the hull banks into turns.
+    body.rotation.x = this.pitch.step(-along * 0.8 - speed * 0.06 - this.accelS * 0.02, dt);
+    body.rotation.z = this.roll.step(clamp(across * 0.8 - u * r * 0.05, -0.3, 0.3), dt);
+    // The GPS mast is springy: it whips back on acceleration and out in turns.
+    mast.rotation.x = this.mastX.step(-this.accelS * 0.035, dt);
+    mast.rotation.z = this.mastZ.step(u * r * 0.04, dt);
 
-    props[0].rotation.z += this.state.tl * 0.9 + 0.01;
-    props[1].rotation.z -= this.state.tr * 0.9 + 0.01;
+    props[0].rotation.z += (this.state.tl * 38 + 0.6) * dt;
+    props[1].rotation.z -= (this.state.tr * 38 + 0.6) * dt;
 
+    const c1 = 1.70158;
     components.forEach((visual, id) => {
-      visual.flash = Math.max(0, visual.flash - 0.02);
+      visual.flash = Math.max(0, visual.flash - dt * 1.2);
+      visual.drop = Math.max(0, visual.drop - dt * 2.4);
+      // Newly wired parts drop onto the deck and settle with a small bounce.
+      const k = 1 - visual.drop;
+      const ease = 1 + (c1 + 1) * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+      const offset = visual.drop > 0 ? 0.6 * (1 - ease) : 0;
+      visual.meshes.forEach((m, i) => (m.position.y = visual.base[i].y + offset));
       const hl = this.highlight === id;
       const pulse = hl ? 0.6 + 0.4 * Math.sin(t * 6) : 0;
+      const opacity = visual.wired ? Math.min(1, 0.3 + k * 1.4) : hl ? 0.55 : 0.16;
       for (const m of visual.materials) {
-        m.opacity = visual.wired ? 1 : hl ? 0.55 : 0.16;
+        m.opacity = opacity;
         m.depthWrite = visual.wired;
         m.emissiveIntensity = (visual.wired ? 0.12 : 0) + visual.flash * 1.8 + pulse;
       }
-      for (const mesh of visual.meshes) mesh.scale.setScalar(1 + visual.flash * 0.25);
+    });
+
+    // Lights come on once the boat has power; the status LED blinks once
+    // the computer is up.
+    const powered = components.get("battery")!.wired && components.get("power")!.wired;
+    lights.forEach((l, i) => {
+      const on = i === 3 ? powered && components.get("computer")!.wired && Math.sin(t * 5) > -0.2 : powered;
+      l.bulb.visible = l.sprite.visible = on;
     });
   }
 
   private updateBuoys(t: number) {
     const showLabels = this.phase === "run" || this.phase === "complete";
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
-    const v = new THREE.Vector3();
+    const w = this.width;
+    const h = this.height;
+    const v = this.tmpA;
     this.stations.forEach((station, i) => {
       const b = this.buoys[i];
       const [x, z] = station.position;
@@ -925,14 +1347,20 @@ export class World {
       v.set(x, 3.0, z).project(this.camera);
       const visible = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
       b.label.style.opacity = visible ? "1" : "0";
+      if (!visible) return;
       b.label.style.transform = `translate(-50%, -100%) translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
       b.label.classList.toggle("visited", done);
       b.label.classList.toggle("active", active);
       const d = Math.hypot(x - this.state.x, z - this.state.z);
       // Only the station being steered for (or one close by) gets its full
       // name, so distant labels don't pile up on the horizon.
-      b.label.classList.toggle("compact", !active && d > 22 && this.phase === "run");
-      (b.label.querySelector(".station-dist") as HTMLElement).textContent = done ? "✓" : `${d.toFixed(0)} m`;
+      const steering = active && this.controller.id !== "teleop";
+      b.label.classList.toggle("compact", !steering && d > 22 && this.phase === "run");
+      const text = done ? "✓" : `${d.toFixed(0)} m`;
+      if (text !== b.distText) {
+        b.dist.textContent = text;
+        b.distText = text;
+      }
     });
   }
 
@@ -948,9 +1376,10 @@ export class World {
 
   private updateCamera(dt: number) {
     const boatPos = this.boat.root.position;
-    const desiredPos = new THREE.Vector3();
-    const desiredLook = new THREE.Vector3();
+    const desiredPos = this.tmpA;
+    const desiredLook = this.tmpB;
     let stiffness = 2.5;
+    let fov = 50;
     const orbitSpeed = this.reducedMotion ? 0 : 0.07;
 
     if (this.phase === "landing" || this.phase === "complete") {
@@ -970,11 +1399,20 @@ export class World {
       desiredLook.set(this.state.x, 0, this.state.z + 4);
       stiffness = 1.6;
     } else {
+      // Chase cam: pulls back and widens with speed for a sense of pace.
+      const speed = clamp(this.state.u / TOP_SPEED, 0, 1);
       const fx = Math.sin(this.state.psi);
       const fz = Math.cos(this.state.psi);
-      desiredPos.set(boatPos.x - fx * 7.5, 3.4, boatPos.z - fz * 7.5);
+      const back = 7.5 + speed * 2;
+      desiredPos.set(boatPos.x - fx * back, 3.4 + speed * 0.5, boatPos.z - fz * back);
       desiredLook.set(boatPos.x + fx * 4, 0.4, boatPos.z + fz * 4);
-      stiffness = 2.2;
+      stiffness = 2.6;
+      fov = 50 + speed * 9;
+    }
+    this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 2));
+    if (Math.abs(this.camera.fov - this.fov) > 0.02) {
+      this.camera.fov = this.fov;
+      this.camera.updateProjectionMatrix();
     }
     const k = 1 - Math.exp(-dt * stiffness);
     this.camPos.lerp(desiredPos, k);
@@ -986,8 +1424,8 @@ export class World {
     const kf = 1 - Math.exp(-dt * 3);
     this.framing.x += (this.framingTarget.x - this.framing.x) * kf;
     this.framing.y += (this.framingTarget.y - this.framing.y) * kf;
-    const w = this.canvas.clientWidth;
-    const h = this.canvas.clientHeight;
+    const w = this.width;
+    const h = this.height;
     if (Math.abs(this.framing.x) > 0.001 || Math.abs(this.framing.y) > 0.001) {
       this.camera.setViewOffset(w, h, -this.framing.x * w, -this.framing.y * h, w, h);
     } else if (this.camera.view) {
@@ -998,7 +1436,7 @@ export class World {
   private updateDetections() {
     this.detections = [];
     if (this.phase !== "run" || !this.pipEl) return;
-    const v = new THREE.Vector3();
+    const v = this.tmpA;
     this.stations.forEach((s, i) => {
       if (this.visited[i]) return;
       const d = Math.hypot(s.position[0] - this.state.x, s.position[1] - this.state.z);
@@ -1017,10 +1455,25 @@ export class World {
     });
   }
 
+  private adaptResolution(rawDt: number) {
+    this.frameAvg += (Math.min(rawDt, 0.2) - this.frameAvg) * 0.05;
+    this.frameTimer += rawDt;
+    if (this.frameTimer < 2) return;
+    this.frameTimer = 0;
+    // Only ever step down, so a borderline machine doesn't flicker between
+    // resolutions.
+    if (this.frameAvg > 1 / 40 && this.pixelRatio > 0.75) {
+      this.pixelRatio = Math.max(0.75, this.pixelRatio - 0.25);
+      this.renderer.setPixelRatio(this.pixelRatio);
+    }
+  }
+
   private loop() {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.loop);
-    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const rawDt = this.clock.getDelta();
+    const dt = Math.min(rawDt, 0.05);
+    this.adaptResolution(rawDt);
     this.time += dt;
     const t = this.time;
     this.waterMat.uniforms.uTime.value = t;
@@ -1033,40 +1486,42 @@ export class World {
       this.updateBeacons();
     } else if (this.phase !== "complete") {
       // Idle: settle the boat at the start, bow to +z.
-      this.state.x *= 0.95;
-      this.state.z *= 0.95;
-      this.state.psi *= 0.95;
+      const k = Math.exp(-dt * 3);
+      this.state.x *= k;
+      this.state.z *= k;
+      this.state.psi *= k;
       this.state.u = 0;
+      this.state.v = 0;
       this.state.r = 0;
       this.state.tl = this.state.tr = this.phase === "landing" ? 0.05 : 0;
     }
 
-    this.updateBoatVisual(t);
+    this.updateBoatVisual(t, dt);
+    this.boat.root.updateMatrixWorld();
+    this.updateFroth(dt, t);
+    this.updateCables(dt);
     this.updateBuoys(t);
     this.updateCamera(dt);
     this.updateDetections();
 
     const r = this.renderer;
     r.setScissorTest(false);
-    r.setViewport(0, 0, this.canvas.clientWidth, this.canvas.clientHeight);
+    r.setViewport(0, 0, this.width, this.height);
     r.render(this.scene, this.camera);
 
     // Picture-in-picture: the boat's forward camera, drawn into the rect of
-    // a DOM placeholder.
-    if (this.phase === "run" && this.pipEl) {
-      const rect = this.pipEl.getBoundingClientRect();
-      const host = this.canvas.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        const x = rect.left - host.left;
-        const y = host.bottom - rect.bottom;
-        this.pipCamera.aspect = rect.width / rect.height;
+    // a DOM placeholder (measured only when the layout changes).
+    const pip = this.pipRect;
+    if (this.phase === "run" && pip) {
+      if (Math.abs(this.pipCamera.aspect - pip.w / pip.h) > 0.001) {
+        this.pipCamera.aspect = pip.w / pip.h;
         this.pipCamera.updateProjectionMatrix();
-        r.setScissorTest(true);
-        r.setScissor(x, y, rect.width, rect.height);
-        r.setViewport(x, y, rect.width, rect.height);
-        r.render(this.scene, this.pipCamera);
-        r.setScissorTest(false);
       }
+      r.setScissorTest(true);
+      r.setScissor(pip.x, pip.y, pip.w, pip.h);
+      r.setViewport(pip.x, pip.y, pip.w, pip.h);
+      r.render(this.scene, this.pipCamera);
+      r.setScissorTest(false);
     }
   }
 }
