@@ -29,7 +29,7 @@ export interface Command {
 }
 
 export const BOAT = {
-  accel: 7.2, // m/s² at full surge
+  accel: 15.0, // m/s² at full surge
   reverseFactor: 0.6,
   dragU: 1.0, // 1/s → top speed accel/dragU ≈ 7.2 m/s
   turnDrag: 0.1, // extra surge drag while turning hard
@@ -85,7 +85,8 @@ export const stepBoat = (s: BoatState, cmd: Command, dt: number, t: number) => {
   const push = surgeEff < 0 ? surgeEff * BOAT.reverseFactor : surgeEff;
 
   s.u +=
-    (BOAT.accel * push - (BOAT.dragU + BOAT.turnDrag * Math.abs(s.r)) * s.u) * dt;
+    (BOAT.accel * push - (BOAT.dragU + BOAT.turnDrag * Math.abs(s.r)) * s.u) *
+    dt;
   s.r += (BOAT.yawGain * yawEff - BOAT.dragR * s.r) * dt;
   // Turning at speed throws the hull outward a little: a short, fun drift.
   s.v += (-BOAT.slip * s.u * s.r - BOAT.dragV * s.v) * dt;
@@ -136,7 +137,11 @@ const pursuitCommand = (s: BoatState, leg: Leg): Command => {
   const len = Math.hypot(sx, sz) || 1;
   const ux = sx / len;
   const uz = sz / len;
-  const along = clamp((s.x - leg.from.x) * ux + (s.z - leg.from.z) * uz, 0, len);
+  const along = clamp(
+    (s.x - leg.from.x) * ux + (s.z - leg.from.z) * uz,
+    0,
+    len,
+  );
   const reach = Math.min(along + PURSUIT_LOOKAHEAD, len);
   const gx = leg.from.x + ux * reach;
   const gz = leg.from.z + uz * reach;
@@ -177,7 +182,7 @@ export const autoCommand = (
   s: BoatState,
   leg: Leg,
   cfg: ControllerConfig,
-  holding: boolean
+  holding: boolean,
 ): Command => {
   if (holding) {
     // Station-keeping: creep back toward the buoy if the current pushes
