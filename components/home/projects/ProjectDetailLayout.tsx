@@ -405,7 +405,7 @@ export const ProjectDetailLayout: React.FC<Props> = ({ project, previous, next }
         })}
 
         <Block>
-          <Label>What this shows</Label>
+          <Label>Skills used</Label>
           <DemonstratesList>
             {project.demonstrates.map((item) => (
               <DemonstratesItem key={item}>{item}</DemonstratesItem>

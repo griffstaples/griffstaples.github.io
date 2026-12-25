@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import Head from "next/head";
 import Link from "next/link";
 import styled from "styled-components";
@@ -5,7 +6,7 @@ import { Colours } from "styles/Colours";
 import { sourceCodePro } from "styles/Fonts";
 import { Breakpoints } from "styles/Breakpoints";
 import { PROJECTS, CATEGORY_LABELS } from "data/projects";
-import type { ProjectCategory } from "data/projects";
+import type { Project, ProjectCategory } from "data/projects";
 import Footer from "components/home/Footer";
 import { MenuIcon, GithubIcon, LinkedInIcon } from "components/global/Attributions";
 import { ProjectThumbnail } from "components/global/ProjectThumbnail";
@@ -74,7 +75,7 @@ const RowRight = styled.div`
   flex-shrink: 0;
 `;
 
-const CATEGORY_ORDER: ProjectCategory[] = ["field", "research", "software"];
+const CATEGORY_ORDER: ProjectCategory[] = ["field", "research", "work", "software"];
 
 const Row = styled(Link)`
   display: flex;
@@ -130,7 +131,94 @@ const RowStatus = styled.div`
   white-space: nowrap;
 `;
 
+const Archive = styled.details`
+  margin-bottom: 48px;
+  scroll-margin-top: 24px;
+
+  &[open] > summary .chevron {
+    transform: rotate(90deg);
+  }
+`;
+
+const ArchiveSummary = styled.summary`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  padding: 16px 0;
+  border-top: 1px solid ${Colours.GunMetalBlue};
+  border-bottom: 1px solid ${Colours.GunMetalBlue};
+  margin-bottom: 32px;
+  font-family: ${sourceCodePro.style.fontFamily};
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  color: ${Colours.TextMuted};
+
+  &::-webkit-details-marker {
+    display: none;
+  }
+
+  &:hover {
+    color: ${Colours.NeonBlue};
+  }
+`;
+
+const Chevron = styled.span.attrs({ className: "chevron" })`
+  display: inline-block;
+  transition: transform 0.15s ease;
+`;
+
+const ArchiveNote = styled.span`
+  color: ${Colours.TextDim};
+  font-size: 12px;
+`;
+
+const ProjectGroups: React.FC<{ projects: Project[] }> = ({ projects }) => (
+  <>
+    {CATEGORY_ORDER.map((category) => {
+      const group = projects.filter((p) => p.category === category);
+      if (group.length === 0) return null;
+      return (
+        <section key={category}>
+          <GroupLabel>{CATEGORY_LABELS[category]}</GroupLabel>
+          <List>
+            {group.map((project) => (
+              <Row key={project.slug} href={`/projects/${project.slug}`}>
+                <RowMain>
+                  <ProjectThumbnail project={project} />
+                  <RowLeft>
+                    <RowTitle>{project.title}</RowTitle>
+                    <RowTeaser>{project.teaser}</RowTeaser>
+                  </RowLeft>
+                </RowMain>
+                <RowRight>
+                  {project.period && <RowStatus>{project.period}</RowStatus>}
+                  <RowStatus>{project.status}</RowStatus>
+                </RowRight>
+              </Row>
+            ))}
+          </List>
+        </section>
+      );
+    })}
+  </>
+);
+
 export default function ProjectsIndex() {
+  const archiveRef = useRef<HTMLDetailsElement>(null);
+  const highlighted = PROJECTS.filter((p) => p.featured);
+  const archived = PROJECTS.filter((p) => !p.featured);
+
+  // Links to /projects#archive should land on the archive already open.
+  useEffect(() => {
+    if (window.location.hash === "#archive" && archiveRef.current) {
+      archiveRef.current.open = true;
+      archiveRef.current.scrollIntoView();
+    }
+  }, []);
+
   return (
     <>
       <Head>
@@ -145,32 +233,17 @@ export default function ProjectsIndex() {
         <Frame>
           <BackLink href="/">← Home</BackLink>
           <Title>Projects</Title>
-          {CATEGORY_ORDER.map((category) => {
-            const projects = PROJECTS.filter((p) => p.category === category);
-            if (projects.length === 0) return null;
-            return (
-              <section key={category}>
-                <GroupLabel>{CATEGORY_LABELS[category]}</GroupLabel>
-                <List>
-                  {projects.map((project) => (
-                    <Row key={project.slug} href={`/projects/${project.slug}`}>
-                      <RowMain>
-                        <ProjectThumbnail project={project} />
-                        <RowLeft>
-                          <RowTitle>{project.title}</RowTitle>
-                          <RowTeaser>{project.teaser}</RowTeaser>
-                        </RowLeft>
-                      </RowMain>
-                      <RowRight>
-                        {project.period && <RowStatus>{project.period}</RowStatus>}
-                        <RowStatus>{project.status}</RowStatus>
-                      </RowRight>
-                    </Row>
-                  ))}
-                </List>
-              </section>
-            );
-          })}
+          <ProjectGroups projects={highlighted} />
+          {archived.length > 0 && (
+            <Archive id="archive" ref={archiveRef}>
+              <ArchiveSummary>
+                <Chevron>›</Chevron>
+                <span>Archive · {archived.length} more projects</span>
+                <ArchiveNote>older work, side projects and software roles</ArchiveNote>
+              </ArchiveSummary>
+              <ProjectGroups projects={archived} />
+            </Archive>
+          )}
           <Footer>
             <>
               <MenuIcon />

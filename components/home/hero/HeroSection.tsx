@@ -204,6 +204,13 @@ export const HeroSection: React.FC = () => {
             <GhostCta href="/GriffinStaples_Resume.pdf" target="_blank">
               Résumé
             </GhostCta>
+            <GhostCta
+              href="https://github.com/griffstaples"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              GitHub
+            </GhostCta>
           </CtaRow>
         </div>
       </Content>

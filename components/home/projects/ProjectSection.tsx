@@ -72,6 +72,8 @@ const RowArrow = styled.span`
 const SeeAllRow = styled.div`
   display: flex;
   justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 28px;
   padding-top: 32px;
 `;
 
@@ -91,7 +93,7 @@ const ProjectsSection: React.FC = () => {
 
   return (
     <ProjectsContainer>
-      <SectionLabel id="project-title">Featured field work</SectionLabel>
+      <SectionLabel id="project-title">Selected work</SectionLabel>
       <List>
         {featured.map((project) => (
           <Row key={project.slug} href={`/projects/${project.slug}`}>
@@ -105,7 +107,10 @@ const ProjectsSection: React.FC = () => {
         ))}
       </List>
       <SeeAllRow>
-        <SeeAllLink href="/projects">See all projects →</SeeAllLink>
+        <SeeAllLink href="/projects">All projects →</SeeAllLink>
+        <SeeAllLink href="/projects#archive">
+          Archive · {PROJECTS.length - featured.length} more →
+        </SeeAllLink>
       </SeeAllRow>
     </ProjectsContainer>
   );
