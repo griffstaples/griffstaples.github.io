@@ -4,8 +4,6 @@ import { Colours } from "styles/Colours";
 import Header from "components/home/Header";
 import ProjectSection from "components/home/projects/ProjectSection";
 import ContactSection from "components/home/ContactSection";
-import HeroSection from "components/home/hero/HeroSection";
-import ProofStrip from "components/home/hero/ProofStrip";
 import Footer from "components/home/Footer";
 import { Divider } from "components/global/Divider";
 import {
@@ -14,7 +12,9 @@ import {
   GithubIcon,
   LinkedInIcon,
 } from "components/global/Attributions";
-import AboutSectionV2 from "./about/AboutSectionV2";
+import IntroSection from "./about/IntroSection";
+import AtAGlance from "./about/AtAGlance";
+import SkillsSection from "./about/SkillsSection";
 
 const PageWrapper = styled.div`
   background-image: linear-gradient(
@@ -32,22 +32,16 @@ const ContentWrapper = styled.div`
   max-width: 800px;
 `;
 
-const HeroWrapper = styled.div`
-  padding: 8px 16px 0;
-`;
-
 const HomePageContent: React.FC = () => {
   return (
     <PageWrapper>
       <ContentWrapper>
         <Header />
-        <HeroWrapper>
-          <HeroSection />
-          <ProofStrip />
-        </HeroWrapper>
+        <IntroSection />
+        <AtAGlance />
         <ProjectSection />
         <Divider />
-        <AboutSectionV2 />
+        <SkillsSection />
         <Divider />
         <ContactSection />
         <Footer>
