@@ -231,7 +231,7 @@ export default function ProjectsIndex() {
       </Head>
       <Page>
         <Frame>
-          <BackLink href="/">← Home</BackLink>
+          <BackLink href="/home">← Home</BackLink>
           <Title>Projects</Title>
           <ProjectGroups projects={highlighted} />
           {archived.length > 0 && (

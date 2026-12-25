@@ -1,3 +1,4 @@
+import Link from "next/link";
 import styled from "styled-components";
 import { Breakpoints } from "styles/Breakpoints";
 import { Colours } from "styles/Colours";
@@ -61,6 +62,11 @@ const OptionText = styled.div`
   }
 `;
 
+const PlayLink = styled(Link)`
+  color: inherit;
+  text-decoration: none;
+`;
+
 const Header: React.FC = () => {
   const scrollToId = useScrollToId();
 
@@ -78,6 +84,11 @@ const Header: React.FC = () => {
         </NavOption>
         <NavOption onClick={() => scrollToId("contact-title")}>
           <OptionText>contact</OptionText>
+        </NavOption>
+        <NavOption>
+          <PlayLink href="/">
+            <OptionText>play ▶</OptionText>
+          </PlayLink>
         </NavOption>
       </NavOptionList>
       <MenuOptionsContainer>
