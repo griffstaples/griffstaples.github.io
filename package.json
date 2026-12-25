@@ -19,11 +19,13 @@
     "react-dom": "^19.3.1",
     "sass": "^1.56.1",
     "styled-components": "^6.1.0",
+    "three": "^0.188.0",
     "typescript": "^5.9.3"
   },
   "devDependencies": {
     "@swc/core": "^1.2.215",
     "@swc/plugin-styled-components": "^1.5.25",
-    "@types/styled-components": "^5.1.26"
+    "@types/styled-components": "^5.1.26",
+    "@types/three": "^0.188.0"
   }
 }

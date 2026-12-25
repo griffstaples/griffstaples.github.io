@@ -1,0 +1,190 @@
+/**
+ * A small differential-thrust surface-vehicle model plus the four
+ * controllers the visitor can pick from. Pure TypeScript, no three.js, so
+ * it can be reasoned about (and tested) on its own.
+ *
+ * Conventions: positions are (x, z) in metres on the water plane. Heading
+ * psi is in radians, with the bow pointing along (sin psi, cos psi), so
+ * psi = 0 points +z and increasing psi turns the bow toward +x (a turn to
+ * port). Thruster commands are in [-1, 1].
+ */
+import { ControllerConfig, TeleopInput } from "./types";
+
+export interface BoatState {
+  x: number;
+  z: number;
+  psi: number;
+  u: number; // surge speed, m/s
+  r: number; // yaw rate, rad/s
+  tl: number; // actual (lagged) left thrust
+  tr: number; // actual (lagged) right thrust
+  battery: number; // %
+  distance: number; // m travelled
+}
+
+export interface Command {
+  surge: number;
+  yaw: number;
+}
+
+export const BOAT = {
+  accel: 2.4, // m/s² at full surge
+  reverseFactor: 0.5,
+  dragU: 0.75, // 1/s → top speed accel/dragU ≈ 3.2 m/s
+  turnDrag: 0.25, // extra surge drag while turning hard
+  yawGain: 2.4, // rad/s² at full differential thrust
+  dragR: 0.9, // 1/s
+  thrustTau: 0.18, // s, ESC + prop spin-up lag
+};
+
+export const ARRIVAL_RADIUS = 3;
+
+export const clamp = (v: number, lo: number, hi: number) =>
+  Math.min(hi, Math.max(lo, v));
+
+export const wrapAngle = (a: number) => {
+  let x = (a + Math.PI) % (2 * Math.PI);
+  if (x < 0) x += 2 * Math.PI;
+  return x - Math.PI;
+};
+
+export const createBoat = (): BoatState => ({
+  x: 0,
+  z: 0,
+  psi: 0,
+  u: 0,
+  r: 0,
+  tl: 0,
+  tr: 0,
+  battery: 100,
+  distance: 0,
+});
+
+// A gentle, slowly varying current. Strong enough that heading-only control
+// visibly drifts off the straight line between waypoints.
+export const currentAt = (t: number) => ({
+  x: 0.32 + 0.12 * Math.sin(t * 0.11),
+  z: -0.12 + 0.06 * Math.cos(t * 0.07),
+});
+
+export const stepBoat = (s: BoatState, cmd: Command, dt: number, t: number) => {
+  const tlCmd = clamp(cmd.surge - cmd.yaw, -1, 1);
+  const trCmd = clamp(cmd.surge + cmd.yaw, -1, 1);
+  const lag = 1 - Math.exp(-dt / BOAT.thrustTau);
+  s.tl += (tlCmd - s.tl) * lag;
+  s.tr += (trCmd - s.tr) * lag;
+
+  const surgeEff = (s.tl + s.tr) / 2;
+  const yawEff = (s.tr - s.tl) / 2;
+  const push = surgeEff < 0 ? surgeEff * BOAT.reverseFactor : surgeEff;
+
+  s.u +=
+    (BOAT.accel * push - (BOAT.dragU + BOAT.turnDrag * Math.abs(s.r)) * s.u) * dt;
+  s.r += (BOAT.yawGain * yawEff - BOAT.dragR * s.r) * dt;
+  s.psi = wrapAngle(s.psi + s.r * dt);
+
+  const c = currentAt(t);
+  s.x += (s.u * Math.sin(s.psi) + c.x) * dt;
+  s.z += (s.u * Math.cos(s.psi) + c.z) * dt;
+  s.distance += Math.abs(s.u) * dt;
+
+  const load = (Math.abs(s.tl) + Math.abs(s.tr)) / 2;
+  s.battery = Math.max(4, s.battery - (0.04 + 0.22 * load) * dt);
+};
+
+export interface Leg {
+  from: { x: number; z: number };
+  to: { x: number; z: number };
+}
+
+// Signed cross-track error from the straight line of the current leg.
+export const crossTrack = (s: BoatState, leg: Leg) => {
+  const dx = leg.to.x - leg.from.x;
+  const dz = leg.to.z - leg.from.z;
+  const len = Math.hypot(dx, dz) || 1;
+  return ((s.x - leg.from.x) * dz - (s.z - leg.from.z) * dx) / len;
+};
+
+const approachScale = (dist: number) => clamp(dist / 8 + 0.2, 0.2, 1);
+
+const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
+  const dx = leg.to.x - s.x;
+  const dz = leg.to.z - s.z;
+  const dist = Math.hypot(dx, dz);
+  const e = wrapAngle(Math.atan2(dx, dz) - s.psi);
+  const yaw = clamp(cfg.kp * e - cfg.kd * s.r, -1, 1);
+  const surge = clamp(Math.cos(e), 0, 1) * approachScale(dist);
+  return { surge, yaw };
+};
+
+export const PURSUIT_LOOKAHEAD = 5;
+
+const pursuitCommand = (s: BoatState, leg: Leg): Command => {
+  const sx = leg.to.x - leg.from.x;
+  const sz = leg.to.z - leg.from.z;
+  const len = Math.hypot(sx, sz) || 1;
+  const ux = sx / len;
+  const uz = sz / len;
+  const along = clamp((s.x - leg.from.x) * ux + (s.z - leg.from.z) * uz, 0, len);
+  const reach = Math.min(along + PURSUIT_LOOKAHEAD, len);
+  const gx = leg.from.x + ux * reach;
+  const gz = leg.from.z + uz * reach;
+
+  const toGoalX = gx - s.x;
+  const toGoalZ = gz - s.z;
+  const ld = Math.max(Math.hypot(toGoalX, toGoalZ), 0.5);
+  const alpha = wrapAngle(Math.atan2(toGoalX, toGoalZ) - s.psi);
+
+  // Pure pursuit: the arc through the lookahead point has curvature
+  // 2·sin(alpha)/Ld, so the yaw rate we want is v·kappa.
+  const v = Math.max(s.u, 0.8);
+  const rDes = clamp((v * 2 * Math.sin(alpha)) / ld, -2, 2);
+  const feedForward = (rDes * BOAT.dragR) / BOAT.yawGain;
+  const yaw = clamp(feedForward + 1.4 * (rDes - s.r), -1, 1);
+
+  const dist = Math.hypot(leg.to.x - s.x, leg.to.z - s.z);
+  const surge =
+    Math.abs(alpha) > Math.PI / 2 ? 0.15 : 0.9 * approachScale(dist);
+  return { surge, yaw };
+};
+
+const bangBangCommand = (s: BoatState, leg: Leg): Command => {
+  const dx = leg.to.x - s.x;
+  const dz = leg.to.z - s.z;
+  const dist = Math.hypot(dx, dz);
+  const e = wrapAngle(Math.atan2(dx, dz) - s.psi);
+  const yaw = Math.abs(e) > 0.05 ? Math.sign(e) : 0;
+  return { surge: dist < 5 ? 0.45 : 0.8, yaw };
+};
+
+export const teleopCommand = (input: TeleopInput): Command => ({
+  surge: (input.up ? 1 : 0) - (input.down ? 0.6 : 0),
+  yaw: ((input.left ? 1 : 0) - (input.right ? 1 : 0)) * 0.85,
+});
+
+export const autoCommand = (
+  s: BoatState,
+  leg: Leg,
+  cfg: ControllerConfig,
+  holding: boolean
+): Command => {
+  if (holding) {
+    // Station-keeping: creep back toward the buoy if the current pushes
+    // the boat away, otherwise just damp out any rotation.
+    const dist = Math.hypot(leg.to.x - s.x, leg.to.z - s.z);
+    if (dist > ARRIVAL_RADIUS * 0.9) {
+      const c = pidCommand(s, leg, { id: "pid", kp: 1.4, kd: 0.9 });
+      return { surge: Math.min(c.surge, 0.3), yaw: c.yaw };
+    }
+    return { surge: 0, yaw: clamp(-0.8 * s.r, -1, 1) };
+  }
+  switch (cfg.id) {
+    case "pursuit":
+      return pursuitCommand(s, leg);
+    case "bangbang":
+      return bangBangCommand(s, leg);
+    case "pid":
+    default:
+      return pidCommand(s, leg, cfg);
+  }
+};
