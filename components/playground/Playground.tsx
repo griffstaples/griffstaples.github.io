@@ -23,7 +23,7 @@ import {
 } from "./types";
 import type { World } from "./World";
 import { BuildStep, ControlStep, LogLine } from "./Steps";
-import RunHud, { MissionComplete } from "./RunHud";
+import RunHud, { LostCard, MissionComplete } from "./RunHud";
 import { Kicker, OK_COLOUR, PrimaryButton, fadeUp, isNarrow, mono } from "./ui";
 
 // ───────────────────────── Stage ─────────────────────────
@@ -298,7 +298,7 @@ const Specs = styled.div`
 
 // ───────────────────────── Component ─────────────────────────
 
-const DEFAULT_CONFIG: ControllerConfig = { id: "teleop", kp: 1.6, kd: 0.6 };
+const DEFAULT_CONFIG: ControllerConfig = { id: "teleop", kp: 2.4, kd: 0.8 };
 const NO_INPUT: TeleopInput = { up: false, down: false, left: false, right: false };
 
 const KEYMAP: Record<string, keyof TeleopInput> = {
@@ -329,10 +329,14 @@ export const Playground: React.FC = () => {
   const [config, setConfig] = useState<ControllerConfig>(DEFAULT_CONFIG);
   const [activeStation, setActiveStation] = useState<number | null>(null);
   const [stats, setStats] = useState<MissionStats | null>(null);
-  const [simSpeed, setSimSpeed] = useState(1);
   const [camMode, setCamMode] = useState<"chase" | "overview">("chase");
   const [teleop, setTeleop] = useState<TeleopInput>(NO_INPUT);
+  const [treasureOpen, setTreasureOpen] = useState(false);
+  const [treasureFound, setTreasureFound] = useState(false);
   const autoTimers = useRef<number[]>([]);
+  // Which phase the kraken ended, so a ghost revive can pick it back up.
+  const phaseRef = useRef<Phase>(phase);
+  const lostFrom = useRef<Phase>("run");
   // Mirrors `connected` so rapid connects (auto-wire) never race.
   const connectedRef = useRef(connected);
 
@@ -368,6 +372,15 @@ export const Playground: React.FC = () => {
       setActiveStation(null);
       setStats(e.stats);
       setPhase("complete");
+    } else if (e.type === "treasure") {
+      setTreasureOpen(true);
+      setTreasureFound(true);
+    } else if (e.type === "destroyed") {
+      lostFrom.current = phaseRef.current;
+      setActiveStation(null);
+      setTreasureOpen(false);
+      setTeleop(NO_INPUT);
+      setPhase("lost");
     }
   }, []);
 
@@ -381,6 +394,7 @@ export const Playground: React.FC = () => {
 
   // Keep the world's phase and the boat's wiring in step with React.
   useEffect(() => {
+    phaseRef.current = phase;
     world?.setPhase(phase);
   }, [world, phase]);
 
@@ -421,14 +435,15 @@ export const Playground: React.FC = () => {
     world?.setController(config);
   }, [world, config]);
   useEffect(() => {
-    world?.setSimSpeed(simSpeed);
-  }, [world, simSpeed]);
-  useEffect(() => {
     world?.setCamMode(camMode);
   }, [world, camMode]);
   useEffect(() => {
     world?.setTeleop(teleop);
   }, [world, teleop]);
+  // Nobody gets eaten while reading a card.
+  useEffect(() => {
+    world?.setKrakenFrozen(activeStation !== null || treasureOpen);
+  }, [world, activeStation, treasureOpen]);
 
   const resumeMission = useCallback(() => {
     setActiveStation(null);
@@ -437,7 +452,7 @@ export const Playground: React.FC = () => {
 
   // Keyboard: driving in manual mode, camera toggle, and closing cards.
   useEffect(() => {
-    if (phase !== "run") return;
+    if (phase !== "run" && phase !== "explore") return;
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
@@ -449,6 +464,8 @@ export const Playground: React.FC = () => {
         setCamMode((m) => (m === "chase" ? "overview" : "chase"));
       } else if (e.code === "Escape" && activeStation !== null) {
         resumeMission();
+      } else if (e.code === "Escape" && treasureOpen) {
+        setTreasureOpen(false);
       }
     };
     const up = (e: KeyboardEvent) => {
@@ -464,7 +481,7 @@ export const Playground: React.FC = () => {
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [phase, config.id, activeStation, resumeMission]);
+  }, [phase, config.id, activeStation, resumeMission, treasureOpen]);
 
   // ───────────── actions ─────────────
 
@@ -525,6 +542,7 @@ export const Playground: React.FC = () => {
     setRunLog([]);
     setStats(null);
     setActiveStation(null);
+    setTreasureOpen(false);
     setTeleop(NO_INPUT);
     setCamMode("chase");
     world.startRun(config);
@@ -536,11 +554,45 @@ export const Playground: React.FC = () => {
     setPhase("control");
   };
 
+  // Post-mission free roam: go find the mystery pinger.
+  const investigate = () => {
+    if (!world) return;
+    setTreasureOpen(false);
+    setTeleop(NO_INPUT);
+    setCamMode("chase");
+    setConfig((c) => ({ ...c, id: "teleop" }));
+    world.startExplore();
+    setPhase("explore");
+  };
+
+  // Mortal again. A death in free roam restarts free roam from the dock
+  // rather than the whole mission.
+  const retry = () => {
+    if (lostFrom.current === "explore" && world) {
+      world.respawnAtDock();
+      investigate();
+    } else {
+      deploy();
+    }
+  };
+
+  const revive = () => {
+    world?.revive();
+    setPhase(lostFrom.current);
+  };
+
+  const backToDebrief = () => {
+    setTreasureOpen(false);
+    setTeleop(NO_INPUT);
+    setPhase("complete");
+  };
+
   const stepState = (step: Phase): "done" | "now" | "todo" => {
     const order: Phase[] = ["build", "control", "run"];
     const cur = order.indexOf(phase === "complete" ? "run" : phase);
     const idx = order.indexOf(step);
-    if (phase === "complete") return "done";
+    if (phase === "lost") return step === "run" ? "now" : "done";
+    if (phase === "complete" || phase === "explore") return "done";
     return idx < cur ? "done" : idx === cur ? "now" : "todo";
   };
 
@@ -628,14 +680,12 @@ export const Playground: React.FC = () => {
         <ControlStep config={config} onChange={setConfig} onBack={() => setPhase("build")} onDeploy={deploy} />
       )}
 
-      {phase === "run" && world && (
+      {(phase === "run" || phase === "explore") && world && (
         <RunHud
           world={world}
           stations={STATIONS}
           config={config}
           onConfigChange={setConfig}
-          simSpeed={simSpeed}
-          onSimSpeed={setSimSpeed}
           camMode={camMode}
           onCamMode={setCamMode}
           log={runLog}
@@ -643,11 +693,24 @@ export const Playground: React.FC = () => {
           onTeleop={setTeleop}
           activeStation={activeStation}
           onContinue={resumeMission}
+          explore={phase === "explore"}
+          treasureOpen={treasureOpen}
+          onCloseTreasure={() => setTreasureOpen(false)}
+          onDebrief={backToDebrief}
         />
       )}
 
+      {phase === "lost" && <LostCard onRevive={revive} onRetry={retry} />}
+
       {phase === "complete" && stats && (
-        <MissionComplete stations={STATIONS} stats={stats} smoke={smoke} onReplay={replay} />
+        <MissionComplete
+          stations={STATIONS}
+          stats={stats}
+          smoke={smoke}
+          onReplay={replay}
+          onInvestigate={investigate}
+          treasureFound={treasureFound}
+        />
       )}
     </Stage>
   );

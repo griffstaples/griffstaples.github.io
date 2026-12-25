@@ -323,7 +323,6 @@ export interface ControllerInfo {
   name: string;
   tag: string;
   blurb: string;
-  tradeoff: string;
 }
 
 export const CONTROLLERS: ControllerInfo[] = [
@@ -331,35 +330,53 @@ export const CONTROLLERS: ControllerInfo[] = [
     id: "teleop",
     name: "Manual (teleop)",
     tag: "Default · you drive",
-    blurb: "You're the autonomy stack. Drive with WASD or the arrow keys (or the on-screen pad) and visit the buoys in any order. It's quick.",
-    tradeoff: "Human-in-the-loop: as good as your thumbs.",
+    blurb: "WASD, arrow keys or the on-screen pad. Visit the buoys in any order.",
   },
   {
     id: "pid",
     name: "PID heading",
     tag: "Classic",
-    blurb: "Points the bow straight at the next waypoint and corrects the heading error. Tune the gains and see what happens.",
-    tradeoff: "Simple and robust, but the current pushes it off the straight line.",
+    blurb: "Points the bow at the next buoy. Tune the gains; the current pushes it off the line.",
   },
   {
     id: "pursuit",
     name: "Pure pursuit",
     tag: "Path tracking",
-    blurb: "Chases a point a few metres ahead on the planned line, steering in smooth arcs that pull it back onto the path.",
-    tradeoff: "Tracks the line closely. The lookahead distance trades smoothness against accuracy.",
+    blurb: "Chases a point just ahead on the planned line, steering in smooth arcs.",
   },
   {
     id: "bangbang",
     name: "Bang-bang",
     tag: "Not recommended",
-    blurb: "Full left or full right, nothing in between. It's what you get when you skip the controls course.",
-    tradeoff: "Zig-zags, overshoots and burns battery. Fun to watch.",
+    blurb: "Full left or full right, nothing in between. Zig-zags. Fun to watch.",
   },
 ];
 
 export const LINKS = {
   site: "/home",
+  contact: "/home#contact-title",
   resume: "/GriffinStaples_Resume.pdf",
   github: "https://github.com/griffstaples",
   linkedin: "https://www.linkedin.com/in/griffinstaples",
+};
+
+// ───────────────────────── The secret ─────────────────────────
+
+// Shown when the visitor finds the mystery pinger after the mission.
+export const SECRET = {
+  teaser: "Something off the chart is chirping.",
+  kicker: "Easter egg",
+  title: "You found Big Griff",
+  fact: "I once helped birth a calf. The calf was named Big Griff.",
+  ask: "Mention Big Griff when you get in touch.",
+  tag: "BIG GRIFF",
+};
+
+// Shown when the kraken gets you.
+export const DEATH = {
+  title: "You died!",
+  text: "The kraken that roams these jagged rocks guards his treasure well.",
+  revive: "Revive as an invincible ghost",
+  retry: "Face the Kraken as the sentient, feeling robot that you are",
+  skip: "Skip the rigamarole and tell me about yourself",
 };

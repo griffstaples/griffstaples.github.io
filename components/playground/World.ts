@@ -8,6 +8,7 @@
  * never runs during the static export.
  */
 import * as THREE from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
   ARRIVAL_RADIUS,
   BoatState,
@@ -23,6 +24,18 @@ import {
 } from "./sim";
 import { Station } from "./content";
 import {
+  COVE,
+  ISLET,
+  KrakenState,
+  ROCKS,
+  SECRET_BIN,
+  SECRET_KHZ,
+  TREASURE_RADIUS,
+  collideRocks,
+  createKraken,
+  stepKraken,
+} from "./secret";
+import {
   CableSpec,
   ComponentId,
   ControllerConfig,
@@ -37,6 +50,10 @@ import {
 const CYAN = new THREE.Color("#00EFFF");
 const POWER = new THREE.Color("#FF6B4A");
 const FOG = new THREE.Color("#071114");
+const EYE_CALM = new THREE.Color("#ffb000");
+const EYE_ANGRY = new THREE.Color("#ff3b2f");
+const GLOW_CALM = new THREE.Color("#ff8a00");
+const GLOW_ANGRY = new THREE.Color("#ff2a1a");
 
 // ───────────────────────── Waves (shared by JS and GLSL) ─────────────────────────
 
@@ -473,7 +490,196 @@ const surfaceY = (x: number) => {
   return 0.217 + (0.166 - 0.217) * s;
 };
 
-const FROTH_COUNT = 260;
+// Shared by the prop wash, the kraken's wake and its splashes.
+const FROTH_COUNT = 520;
+
+// ───────────────────────── The secret: rocks, chest, kraken ─────────────────────────
+
+// Pushes each corner of a geometry in or out. The jitter is keyed on the
+// corner's position, so faces that share a corner stay joined.
+const jitter = (geo: THREE.BufferGeometry, seed: number, amount: number, keepTop = Infinity) => {
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    if (y >= keepTop) continue;
+    const h = Math.sin(Math.round(x * 97) * 12.9898 + Math.round(y * 97) * 78.233 + Math.round(z * 97) * 37.719 + seed) * 43758.5453;
+    const f = h - Math.floor(h);
+    const k = 1 - amount + f * amount * 2;
+    pos.setXYZ(i, x * k, y + (f - 0.5) * amount * 0.6, z * k);
+  }
+  return geo;
+};
+
+// One jagged shard: a low-poly spike with its corners knocked about,
+// tilted and dropped into place.
+const shard = (rand: () => number, x: number, z: number, radius: number, height: number, tilt: number, lean: number) => {
+  const sides = 4 + Math.floor(rand() * 2);
+  const geo = new THREE.ConeGeometry(radius, height, sides, 3);
+  geo.translate(0, height / 2, 0);
+  jitter(geo, rand() * 1000, 0.28, height * 0.98);
+  geo.applyMatrix4(
+    new THREE.Matrix4().compose(
+      new THREE.Vector3(x, -0.7, z),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, lean, rand() * 0.3, "YXZ")),
+      new THREE.Vector3(1, 1, 1)
+    )
+  );
+  return geo;
+};
+
+const buildRockField = (dot: THREE.Texture) => {
+  let seed = 9;
+  const rand = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const parts: THREE.BufferGeometry[] = [];
+  for (const rock of ROCKS) {
+    // A main spire plus a few smaller blades splaying out from its base.
+    parts.push(shard(rand, rock.x, rock.z, rock.r * 0.95, rock.h * 2.2 + 0.7, rand() * 0.25, rand() * 6.28));
+    const blades = 2 + Math.floor(rand() * 3);
+    for (let b = 0; b < blades; b++) {
+      const a = rand() * Math.PI * 2;
+      const d = rock.r * (0.35 + rand() * 0.35);
+      parts.push(
+        shard(rand, rock.x + Math.sin(a) * d, rock.z + Math.cos(a) * d, rock.r * (0.3 + rand() * 0.3), rock.h * (0.9 + rand() * 0.9) + 0.6, 0.3 + rand() * 0.45, a)
+      );
+    }
+  }
+  // The ledge the chest sits on, ringed with a few low spikes.
+  const ledge = new THREE.CylinderGeometry(ISLET.r * 0.7, ISLET.r, ISLET.h + 0.5, 9);
+  jitter(ledge, 3, 0.12, ISLET.h * 0.5);
+  ledge.translate(ISLET.x, (ISLET.h + 0.5) / 2 - 0.75, ISLET.z);
+  parts.push(ledge);
+  for (let b = 0; b < 4; b++) {
+    const a = b * 1.7 + 0.4;
+    parts.push(shard(rand, ISLET.x + Math.sin(a) * ISLET.r * 0.8, ISLET.z + Math.cos(a) * ISLET.r * 0.8, 0.35, 1.6 + rand(), 0.5, a));
+  }
+  const geo = mergeGeometries(parts.map((p) => p.toNonIndexed()));
+  parts.forEach((p) => p.dispose());
+  geo.computeVertexNormals();
+  const rocks = new THREE.Mesh(
+    geo,
+    new THREE.MeshStandardMaterial({ color: "#262e31", roughness: 0.8, metalness: 0.15, flatShading: true, emissive: "#0b1214" })
+  );
+
+  // White water breaking around each rock; positions follow the waves.
+  const ringGeo = new THREE.RingGeometry(0.75, 1.5, 28);
+  ringGeo.rotateX(-Math.PI / 2);
+  const foam = new THREE.InstancedMesh(
+    ringGeo,
+    new THREE.MeshBasicMaterial({ map: dot, color: "#cfefff", transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending }),
+    ROCKS.length + 1
+  );
+  foam.frustumCulled = false;
+  return { rocks, foam };
+};
+
+const buildChest = (dot: THREE.Texture) => {
+  const root = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: "#6a4422", roughness: 0.8 });
+  const gold = new THREE.MeshStandardMaterial({ color: "#d9a441", emissive: "#ffb347", emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.35 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.45, 0.6), wood);
+  base.position.y = 0.225;
+  root.add(base);
+  for (const x of [-0.3, 0.3]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.47, 0.62), gold);
+    band.position.set(x, 0.225, 0);
+    root.add(band);
+  }
+  const lock = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 0.04), gold);
+  lock.position.set(0, 0.38, 0.31);
+  root.add(lock);
+  // The lid hinges along the back edge.
+  const lid = new THREE.Group();
+  lid.position.set(0, 0.45, -0.3);
+  const lidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12, 1, false, 0, Math.PI), wood);
+  lidMesh.rotation.z = Math.PI / 2;
+  lidMesh.position.z = 0.3;
+  lid.add(lidMesh);
+  root.add(lid);
+  // Someone zip-tied a pinger to it.
+  const pinger = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10), new THREE.MeshStandardMaterial({ color: "#1d2427" }));
+  pinger.position.set(0.52, 0.16, 0);
+  root.add(pinger);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial({ color: "#00efff", toneMapped: false }));
+  led.position.set(0.52, 0.32, 0);
+  root.add(led);
+  const glow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: dot, color: "#ffc35a", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6 })
+  );
+  glow.scale.setScalar(2.2);
+  glow.position.y = 0.5;
+  root.add(glow);
+  root.position.set(COVE.x, ISLET.h - 0.25, COVE.z);
+  root.rotation.y = 0.6;
+  return { root, lid, led, glow, gold };
+};
+
+const TENTACLES = 6;
+const TENTACLE_SEGMENTS = 7;
+const SEGMENT_LENGTH = 0.6;
+
+const buildKraken = (dot: THREE.Texture) => {
+  const root = new THREE.Group(); // position + heading on the water
+  const body = new THREE.Group(); // rises and sinks
+  root.add(body);
+  const skin = new THREE.MeshStandardMaterial({ color: "#4a2236", roughness: 0.5, metalness: 0.05, emissive: "#ff2d55", emissiveIntensity: 0.04 });
+
+  const mantle = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), skin);
+  mantle.scale.set(1.45, 1.2, 1.9);
+  mantle.position.set(0, 0.2, -0.6);
+  mantle.rotation.x = -0.35;
+  body.add(mantle);
+
+  const eyeMat = new THREE.MeshBasicMaterial({ color: "#ffb000", toneMapped: false });
+  const eyeGlows: THREE.Sprite[] = [];
+  for (const side of [1, -1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8), eyeMat);
+    eye.position.set(0.72 * side, 0.45, 0.95);
+    body.add(eye);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: dot, color: "#ff8a00", blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 })
+    );
+    glow.scale.setScalar(1.1);
+    glow.position.copy(eye.position);
+    body.add(glow);
+    eyeGlows.push(glow);
+  }
+
+  // Tentacles: chains of tapered segments, each joint a group so the wave
+  // runs down the arm.
+  const segGeos = Array.from({ length: TENTACLE_SEGMENTS }, (_, j) => {
+    const r0 = 0.24 * (1 - j / TENTACLE_SEGMENTS) + 0.03;
+    const r1 = 0.24 * (1 - (j + 1) / TENTACLE_SEGMENTS) + 0.03;
+    const geo = new THREE.CylinderGeometry(r1, r0, SEGMENT_LENGTH * 1.08, 7);
+    geo.translate(0, SEGMENT_LENGTH / 2, 0);
+    return geo;
+  });
+  const tentacles: Array<{ joints: THREE.Group[]; phase: number; raised: boolean }> = [];
+  for (let i = 0; i < TENTACLES; i++) {
+    const a = (i / TENTACLES) * Math.PI * 2 + 0.3;
+    const yaw = new THREE.Group();
+    yaw.rotation.y = a;
+    yaw.position.set(Math.sin(a) * 1.0, -0.15, Math.cos(a) * 1.0 - 0.2);
+    body.add(yaw);
+    const joints: THREE.Group[] = [];
+    let parent: THREE.Object3D = yaw;
+    for (let j = 0; j < TENTACLE_SEGMENTS; j++) {
+      const joint = new THREE.Group();
+      if (j > 0) joint.position.y = SEGMENT_LENGTH;
+      joint.add(new THREE.Mesh(segGeos[j], skin));
+      parent.add(joint);
+      joints.push(joint);
+      parent = joint;
+    }
+    tentacles.push({ joints, phase: i * 1.7, raised: i % 2 === 0 });
+  }
+  root.visible = false;
+  return { root, body, skin, eyeMat, eyeGlows, tentacles };
+};
 
 // ───────────────────────── World ─────────────────────────
 
@@ -511,7 +717,7 @@ export class World {
   private frothAge = new Float32Array(FROTH_COUNT).fill(99);
   private frothLife = new Float32Array(FROTH_COUNT).fill(1);
   private frothCursor = 0;
-  private frothAccum = [0, 0];
+  private frothAccum = [0, 0, 0]; // left prop, right prop, kraken
   private frothActive = false;
 
   // Cached layout, so the frame loop never forces a browser reflow.
@@ -527,6 +733,7 @@ export class World {
   private frameTimer = 0;
 
   private tmpA = new THREE.Vector3();
+  private tmpMatrix = new THREE.Matrix4();
   private tmpB = new THREE.Vector3();
   private trail: THREE.Line;
   private trailPositions: Float32Array;
@@ -544,9 +751,8 @@ export class World {
   private phase: Phase = "landing";
   private time = 0;
   private simTime = 0;
-  private simSpeed = 1;
   private state: BoatState = createBoat();
-  private controller: ControllerConfig = { id: "teleop", kp: 1.6, kd: 0.6 };
+  private controller: ControllerConfig = { id: "teleop", kp: 2.4, kd: 0.8 };
   private teleop: TeleopInput = { up: false, down: false, left: false, right: false };
   private targetIndex = 0;
   private visited: boolean[];
@@ -568,6 +774,27 @@ export class World {
   private lastXte = 0;
   private lastDist = 0;
   private reducedMotion = false;
+
+  // The post-mission secret.
+  private chest = buildChest(this.dot);
+  private krakenVis = buildKraken(this.dot);
+  private kraken: KrakenState = createKraken();
+  private found = false;
+  private krakenRise = new Spring(5, 4.5); // 0 = out of sight, 1 = reared up
+  private krakenFrozen = false; // while a card is open
+  private lidOpen = 0;
+  private shake = 0;
+  private bonkCooldown = 0;
+  private announcedCove = false;
+  private hintedSecret = false;
+  // Taken by the kraken: the boat is dragged under, then the run is over.
+  private dead = false;
+  private deathAge = 0;
+  private sink = 0;
+  // Revived as a ghost: see-through, and the kraken can't hurt it.
+  private ghost = false;
+  private ghostSaved = new Map<THREE.Material, { opacity: number; transparent: boolean; depthWrite: boolean; emissive?: THREE.Color; emissiveIntensity?: number }>();
+  private foam: THREE.InstancedMesh;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -666,6 +893,14 @@ export class World {
 
     this.buildBuoys();
 
+    // The rock field, the chest and its keeper are always out there, a dim
+    // silhouette on the horizon. The kraken is only awake during a run.
+    const field = buildRockField(this.dot);
+    this.foam = field.foam;
+    this.scene.add(field.rocks, field.foam);
+    this.scene.add(this.chest.root);
+    this.scene.add(this.krakenVis.root);
+
     // Wake trail
     this.trailPositions = new Float32Array(600 * 3);
     const trailGeo = new THREE.BufferGeometry();
@@ -725,14 +960,16 @@ export class World {
   setPhase(phase: Phase) {
     this.phase = phase;
     this.pathLine.visible = phase === "run" || phase === "control";
-    if (phase !== "run" && phase !== "complete") {
+    const afloat = phase === "run" || phase === "complete" || phase === "explore" || phase === "lost";
+    if (!afloat) {
       this.trailCount = 0;
       this.trail.geometry.setDrawRange(0, 0);
     }
     if (phase === "landing") {
       this.setAllWired(true);
     }
-    for (const b of this.buoys) b.label.style.display = phase === "run" || phase === "complete" ? "" : "none";
+    if (phase === "landing" || phase === "build" || phase === "control") this.resetSecret();
+    for (const b of this.buoys) b.label.style.display = afloat ? "" : "none";
   }
 
   // Unwired components are ghosted; wired ones are solid and glow briefly.
@@ -830,10 +1067,6 @@ export class World {
     this.teleop = { ...input };
   }
 
-  setSimSpeed(speed: number) {
-    this.simSpeed = speed;
-  }
-
   setCamMode(mode: "chase" | "overview") {
     this.camMode = mode;
   }
@@ -853,12 +1086,117 @@ export class World {
     this.trail.geometry.setDrawRange(0, 0);
     this.nextBeaconPing = 0;
     this.buoys.forEach((b) => b.label.classList.remove("visited", "active"));
+    this.resetSecret();
     this.setPhase("run");
     const name = { pid: `PID (Kp=${cfg.kp.toFixed(1)}, Kd=${cfg.kd.toFixed(1)})`, pursuit: "pure pursuit", bangbang: "bang-bang", teleop: "manual" }[cfg.id];
     this.emit({ type: "log", text: `Mission armed. Controller: ${name}.`, level: "ok" });
     if (cfg.id !== "teleop") {
       this.emit({ type: "log", text: `Waypoint 1/${this.stations.length}: ${this.stations[0].shortTitle}.` });
     }
+  }
+
+  // After the debrief: free roam in manual, with the mystery pinger to
+  // follow. The boat carries on from wherever it finished the mission.
+  startExplore() {
+    this.controller = { ...this.controller, id: "teleop" };
+    this.teleop = { up: false, down: false, left: false, right: false };
+    this.setPhase("explore");
+    this.emit({
+      type: "log",
+      text: this.found ? "Back out on the water." : `Hydrophone: unlisted ${SECRET_KHZ} kHz chirp. Follow the bearing.`,
+      level: "warn",
+    });
+  }
+
+  // While a card is open the kraken holds still and can't attack.
+  setKrakenFrozen(frozen: boolean) {
+    this.krakenFrozen = frozen;
+  }
+
+  // A fresh kraken, a closed chest and a boat that hasn't been eaten.
+  private resetSecret() {
+    this.kraken = createKraken();
+    this.krakenRise.x = this.krakenRise.v = 0;
+    this.found = false;
+    this.lidOpen = 0;
+    this.chest.lid.rotation.x = 0;
+    this.announcedCove = false;
+    this.hintedSecret = false;
+    this.dead = false;
+    this.deathAge = 0;
+    this.sink = 0;
+    if (this.ghost) this.setGhostLook(false);
+    this.ghost = false;
+  }
+
+  // Free roam again from the dock, mortal, with a fresh kraken.
+  respawnAtDock() {
+    this.state = createBoat();
+    this.trailCount = 0;
+    this.trailSamples = [];
+    this.trail.geometry.setDrawRange(0, 0);
+    this.resetSecret();
+  }
+
+  // Back from the dead where it went down, now a ghost the kraken can't
+  // hurt. It sulks off for a few seconds first.
+  revive() {
+    if (!this.dead) return;
+    this.dead = false;
+    this.deathAge = 0;
+    this.sink = 0;
+    this.ghost = true;
+    this.setGhostLook(true);
+    const s = this.state;
+    s.u = s.v = s.r = s.tl = s.tr = 0;
+    this.kraken.mode = "dive";
+    this.kraken.timer = 4;
+    this.addPing(s.x, s.z, 1);
+    this.emit({ type: "log", text: "Revived as a ghost. Nothing can touch you now.", level: "ok" });
+  }
+
+  // See-through and glowing cyan. The wired parts are handled per frame in
+  // updateBoatVisual; this does the hull, props and cables.
+  private setGhostLook(on: boolean) {
+    const parts = new Set<THREE.Material>();
+    this.boat.components.forEach((v) => v.materials.forEach((m) => parts.add(m)));
+    this.boat.root.traverse((obj) => {
+      const mesh = obj as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const mat = mesh.material as THREE.Material;
+      if (parts.has(mat)) return;
+      if (on) {
+        if (this.ghostSaved.has(mat)) return;
+        const std = mat as THREE.MeshStandardMaterial;
+        this.ghostSaved.set(mat, {
+          opacity: mat.opacity,
+          transparent: mat.transparent,
+          depthWrite: mat.depthWrite,
+          emissive: std.emissive?.clone(),
+          emissiveIntensity: std.emissiveIntensity,
+        });
+        mat.transparent = true;
+        mat.opacity = 0.3;
+        mat.depthWrite = false;
+        if (std.emissive) {
+          std.emissive.copy(CYAN);
+          std.emissiveIntensity = 0.6;
+        }
+      } else {
+        const saved = this.ghostSaved.get(mat);
+        if (!saved) return;
+        mat.opacity = saved.opacity;
+        mat.transparent = saved.transparent;
+        mat.depthWrite = saved.depthWrite;
+        const std = mat as THREE.MeshStandardMaterial;
+        if (saved.emissive && std.emissive) {
+          std.emissive.copy(saved.emissive);
+          std.emissiveIntensity = saved.emissiveIntensity ?? 0;
+        }
+      }
+      mat.needsUpdate = true;
+    });
+    if (!on) this.ghostSaved.clear();
   }
 
   // Called when the visitor closes a station card.
@@ -882,6 +1220,7 @@ export class World {
 
   getTelemetry(): Telemetry {
     const ping = this.pingInfo();
+    const k = this.kraken;
     return {
       x: this.state.x,
       z: this.state.z,
@@ -903,6 +1242,18 @@ export class World {
       pingStrength: ping.strength,
       pingBin: ping.bin,
       pingBearing: ping.bearing,
+      pingChirp: this.phase === "explore",
+      ghost: this.ghost,
+      // During the mission the mystery pinger is a faint second chirp.
+      secretPing:
+        this.phase === "run" ? clamp(1 - Math.hypot(COVE.x - this.state.x, COVE.z - this.state.z) / 170, 0.06, 1) * 0.55 : 0,
+      secret:
+        this.phase === "run" || this.phase === "explore"
+          ? {
+              kraken: { x: k.x, z: k.z, mode: k.mode, dist: Math.hypot(k.x - this.state.x, k.z - this.state.z) },
+              found: this.found,
+            }
+          : null,
     };
   }
 
@@ -1078,29 +1429,35 @@ export class World {
     const fx = Math.sin(this.state.psi);
     const fz = Math.cos(this.state.psi);
     const thrust = [this.state.tl, this.state.tr];
-    const running = this.phase === "run" || this.phase === "complete";
+    const running = this.phase === "run" || this.phase === "complete" || this.phase === "explore";
     for (let side = 0; side < 2; side++) {
       const th = Math.abs(thrust[side]);
       this.frothAccum[side] += running && th > 0.08 ? (35 + 110 * th) * dt : 0;
       while (this.frothAccum[side] >= 1) {
         this.frothAccum[side] -= 1;
-        const i = this.frothCursor;
-        this.frothCursor = (i + 1) % FROTH_COUNT;
         this.tmpA.set(side === 0 ? 0.42 : -0.42, -0.13, -0.84).applyMatrix4(body.matrixWorld);
         const px = this.tmpA.x + (Math.random() - 0.5) * 0.12;
         const pz = this.tmpA.z + (Math.random() - 0.5) * 0.12;
-        this.frothPos[i * 3] = px;
-        this.frothPos[i * 3 + 1] = waveHeight(px, pz, t) + 0.04;
-        this.frothPos[i * 3 + 2] = pz;
         // Prop wash streams aft (forward in reverse), spreading sideways.
         const back = -Math.sign(thrust[side]) * (0.8 + 1.6 * th);
         const spread = (Math.random() - 0.5) * 1.0;
-        this.frothVel[i * 3] = fx * back + fz * spread;
-        this.frothVel[i * 3 + 1] = 0.2 + Math.random() * 0.3;
-        this.frothVel[i * 3 + 2] = fz * back - fx * spread;
-        this.frothAge[i] = 0;
-        this.frothLife[i] = 0.6 + Math.random() * 0.6;
-        this.frothActive = true;
+        this.spawnFroth(px, waveHeight(px, pz, t) + 0.04, pz, fx * back + fz * spread, 0.2 + Math.random() * 0.3, fz * back - fx * spread, 0.6 + Math.random() * 0.6);
+      }
+    }
+
+    // The kraken churns the water as it swims, and a lot more when it
+    // has reared up to chase.
+    const kv = this.krakenVis.root;
+    if (kv.visible && this.krakenRise.x > 0.15) {
+      const k = this.kraken;
+      this.frothAccum[2] += (8 + k.speed * 9) * this.krakenRise.x * dt;
+      while (this.frothAccum[2] >= 1) {
+        this.frothAccum[2] -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = 1.2 + Math.random() * 1.4;
+        const px = k.x + Math.sin(a) * r;
+        const pz = k.z + Math.cos(a) * r;
+        this.spawnFroth(px, waveHeight(px, pz, t) + 0.05, pz, Math.sin(a) * 0.6 - Math.sin(k.psi) * k.speed * 0.2, 0.4 + Math.random() * 0.8, Math.cos(a) * 0.6 - Math.cos(k.psi) * k.speed * 0.2, 0.7 + Math.random() * 0.6);
       }
     }
     if (!this.frothActive) return;
@@ -1130,6 +1487,37 @@ export class World {
     this.frothActive = alive;
   }
 
+  private spawnFroth(px: number, py: number, pz: number, vx: number, vy: number, vz: number, life: number) {
+    const i = this.frothCursor;
+    this.frothCursor = (i + 1) % FROTH_COUNT;
+    this.frothPos[i * 3] = px;
+    this.frothPos[i * 3 + 1] = py;
+    this.frothPos[i * 3 + 2] = pz;
+    this.frothVel[i * 3] = vx;
+    this.frothVel[i * 3 + 1] = vy;
+    this.frothVel[i * 3 + 2] = vz;
+    this.frothAge[i] = 0;
+    this.frothLife[i] = life;
+    this.frothActive = true;
+  }
+
+  // A burst of spray, thrown up and out.
+  private splash(x: number, z: number, count: number, power: number) {
+    for (let n = 0; n < count; n++) {
+      const a = Math.random() * Math.PI * 2;
+      const out = (0.3 + Math.random()) * power;
+      this.spawnFroth(
+        x + Math.sin(a) * 0.4,
+        waveHeight(x, z, this.time) + 0.1,
+        z + Math.cos(a) * 0.4,
+        Math.sin(a) * out,
+        0.6 + Math.random() * power * 0.5,
+        Math.cos(a) * out,
+        0.8 + Math.random() * 0.7
+      );
+    }
+  }
+
   private measurePip() {
     if (!this.pipEl) {
       this.pipRect = null;
@@ -1149,6 +1537,15 @@ export class World {
   }
 
   private pingInfo() {
+    if (this.phase === "explore") {
+      // Always faintly audible, so there's something to follow from
+      // anywhere on the chart.
+      const dx = COVE.x - this.state.x;
+      const dz = COVE.z - this.state.z;
+      const d = Math.hypot(dx, dz);
+      const bearing = (wrapAngle(Math.atan2(dx, dz) - this.state.psi) * 180) / Math.PI;
+      return { strength: clamp(1 - d / 170, 0.08, 1), bin: SECRET_BIN, bearing: -bearing };
+    }
     if (this.phase !== "run") return { strength: 0, bin: 0, bearing: 0 };
     let idx = this.targetIndex;
     if (this.controller.id === "teleop") {
@@ -1196,9 +1593,21 @@ export class World {
     stepBoat(this.state, cmd, dt, this.simTime);
     this.simTime += dt;
 
-    // Keep the boat inside the survey area.
+    // Keep the boat inside the survey area (which reaches the rock field).
     this.state.x = clamp(this.state.x, -60, 90);
-    this.state.z = clamp(this.state.z, -30, 130);
+    this.state.z = clamp(this.state.z, -30, 148);
+
+    const impact = collideRocks(this.state);
+    this.bonkCooldown -= dt;
+    if (impact > 2.5 && this.bonkCooldown <= 0) {
+      this.bonkCooldown = 2;
+      this.shake = Math.max(this.shake, Math.min(0.6, impact / 12));
+      this.splash(this.state.x, this.state.z, 14, 1.5);
+      this.emit({ type: "log", text: "Bonk. Uncharted rock.", level: "warn" });
+    }
+
+    this.stepSecret(dt);
+    if (this.phase === "explore" || this.dead) return;
 
     if (!teleop) {
       this.lastXte = crossTrack(this.state, leg);
@@ -1242,6 +1651,76 @@ export class World {
     });
   }
 
+  // The rock field, the chest and the kraken: live during the mission and
+  // in free roam afterwards.
+  private stepSecret(dt: number) {
+    const s = this.state;
+    const dCove = Math.hypot(COVE.x - s.x, COVE.z - s.z);
+    if (this.phase === "explore") {
+      this.lastDist = dCove;
+      this.lastXte = 0;
+    }
+
+    if (!this.hintedSecret && this.phase === "run" && this.simTime > 12) {
+      this.hintedSecret = true;
+      this.emit({ type: "log", text: `Hydrophone: faint ${SECRET_KHZ} kHz chirp. Not one of ours.` });
+    }
+    if (!this.announcedCove && dCove < 40) {
+      this.announcedCove = true;
+      this.emit({ type: "log", text: "Sonar: rock field. Something big is moving in it.", level: "warn" });
+    }
+
+    if (!this.found && dCove < TREASURE_RADIUS) {
+      this.found = true;
+      this.addPing(COVE.x, COVE.z, 1);
+      // It backs off: the dive timer only runs once the card is closed.
+      this.kraken.mode = "dive";
+      this.kraken.timer = 3;
+      this.emit({ type: "log", text: "Pinger located: a chest on the rock.", level: "ok" });
+      this.emit({ type: "treasure" });
+    }
+
+    if (this.krakenFrozen) return;
+    const k = this.kraken;
+    const event = stepKraken(k, s, dt);
+    if (event === "chase") {
+      this.emit({ type: "log", text: "Sonar: large contact, closing fast!", level: "warn" });
+    } else if (event === "lost") {
+      this.emit({ type: "log", text: "Contact lost." });
+    } else if (event === "caught") {
+      if (this.ghost) {
+        this.emit({ type: "log", text: "It swipes right through you. Spooky." });
+      } else {
+        this.kill();
+      }
+    }
+  }
+
+  private kill() {
+    const s = this.state;
+    this.dead = true;
+    this.deathAge = 0;
+    this.holding = false;
+    s.tl = s.tr = s.u = s.v = 0;
+    this.shake = 1;
+    this.splash(s.x, s.z, 90, 3.5);
+    this.emit({ type: "log", text: "⚠ Hull breach. USV-01 is going down.", level: "warn" });
+  }
+
+  // After a kill: drag the boat into the kraken and under, then report it.
+  private stepDeath(dt: number) {
+    const before = this.deathAge;
+    this.deathAge += dt;
+    const k = this.kraken;
+    const pull = 1 - Math.exp(-dt * 1.6);
+    this.state.x += (k.x - this.state.x) * pull;
+    this.state.z += (k.z - this.state.z) * pull;
+    this.state.r += (2.5 - this.state.r) * pull;
+    this.state.psi = wrapAngle(this.state.psi + this.state.r * dt);
+    this.sink = Math.min(3, Math.max(0, this.deathAge - 0.4) * 1.6);
+    if (before < 2 && this.deathAge >= 2) this.emit({ type: "destroyed" });
+  }
+
   private updateTrail(dt: number) {
     this.trailTimer += dt;
     if (this.trailTimer < 0.15) return;
@@ -1273,8 +1752,8 @@ export class World {
 
     // Heave rides the waves with a little lag and lifts as the hull gets
     // up to speed.
-    root.position.set(x, this.heave.step(waveHeight(x, z, t) * 0.8 + 0.02 + speed * 0.035, dt), z);
-    const idleSway = this.phase === "run" ? 0 : Math.sin(t * 0.35) * 0.06;
+    root.position.set(x, this.heave.step(waveHeight(x, z, t) * 0.8 + 0.02 + speed * 0.035, dt) - this.sink, z);
+    const idleSway = this.phase === "run" || this.phase === "explore" ? 0 : Math.sin(t * 0.35) * 0.06;
     root.rotation.y = psi + idleSway;
 
     const slope = waveSlope(x, z, t);
@@ -1284,7 +1763,7 @@ export class World {
     const across = slope.dx * c - slope.dz * s;
     // Bow lifts under acceleration and at speed; the hull banks into turns.
     body.rotation.x = this.pitch.step(-along * 0.8 - speed * 0.06 - this.accelS * 0.02, dt);
-    body.rotation.z = this.roll.step(clamp(across * 0.8 - u * r * 0.05, -0.3, 0.3), dt);
+    body.rotation.z = this.roll.step(clamp(across * 0.8 - u * r * 0.05, -0.3, 0.3), dt) + this.sink * 0.35;
     // The GPS mast is springy: it whips back on acceleration and out in turns.
     mast.rotation.x = this.mastX.step(-this.accelS * 0.035, dt);
     mast.rotation.z = this.mastZ.step(u * r * 0.04, dt);
@@ -1305,15 +1784,15 @@ export class World {
       const pulse = hl ? 0.6 + 0.4 * Math.sin(t * 6) : 0;
       const opacity = visual.wired ? Math.min(1, 0.3 + k * 1.4) : hl ? 0.55 : 0.16;
       for (const m of visual.materials) {
-        m.opacity = opacity;
-        m.depthWrite = visual.wired;
-        m.emissiveIntensity = (visual.wired ? 0.12 : 0) + visual.flash * 1.8 + pulse;
+        m.opacity = this.ghost ? opacity * 0.35 : opacity;
+        m.depthWrite = visual.wired && !this.ghost;
+        m.emissiveIntensity = (visual.wired ? 0.12 : 0) + visual.flash * 1.8 + pulse + (this.ghost ? 0.7 : 0);
       }
     });
 
     // Lights come on once the boat has power; the status LED blinks once
     // the computer is up.
-    const powered = components.get("battery")!.wired && components.get("power")!.wired;
+    const powered = components.get("battery")!.wired && components.get("power")!.wired && !this.dead;
     lights.forEach((l, i) => {
       const on = i === 3 ? powered && components.get("computer")!.wired && Math.sin(t * 5) > -0.2 : powered;
       l.bulb.visible = l.sprite.visible = on;
@@ -1321,7 +1800,7 @@ export class World {
   }
 
   private updateBuoys(t: number) {
-    const showLabels = this.phase === "run" || this.phase === "complete";
+    const showLabels = this.phase === "run" || this.phase === "complete" || this.phase === "explore";
     const w = this.width;
     const h = this.height;
     const v = this.tmpA;
@@ -1365,6 +1844,13 @@ export class World {
   }
 
   private updateBeacons() {
+    if (this.phase === "explore") {
+      // The mystery pinger: a faint ring on the water, now and then.
+      if (this.found || this.time < this.nextBeaconPing) return;
+      this.nextBeaconPing = this.time + 3.4;
+      this.addPing(COVE.x, COVE.z, 0.3);
+      return;
+    }
     if (this.phase !== "run") return;
     if (this.time < this.nextBeaconPing) return;
     this.nextBeaconPing = this.time + 2.6;
@@ -1382,10 +1868,11 @@ export class World {
     let fov = 50;
     const orbitSpeed = this.reducedMotion ? 0 : 0.07;
 
-    if (this.phase === "landing" || this.phase === "complete") {
+    if (this.phase === "landing" || this.phase === "complete" || this.phase === "lost") {
       this.orbitAngle += dt * orbitSpeed;
-      const radius = this.phase === "complete" ? 9 : 5.4;
-      desiredPos.set(boatPos.x + Math.sin(this.orbitAngle) * radius, 1.7 + (this.phase === "complete" ? 2 : 0), boatPos.z + Math.cos(this.orbitAngle) * radius);
+      const wide = this.phase !== "landing";
+      const radius = this.phase === "lost" ? 13 : wide ? 9 : 5.4;
+      desiredPos.set(boatPos.x + Math.sin(this.orbitAngle) * radius, 1.7 + (wide ? 2.5 : 0), boatPos.z + Math.cos(this.orbitAngle) * radius);
       desiredLook.set(boatPos.x, 0.3, boatPos.z);
       stiffness = 1.5;
     } else if (this.phase === "build" || this.phase === "control") {
@@ -1419,6 +1906,12 @@ export class World {
     this.camLook.lerp(desiredLook, k * 1.4);
     this.camera.position.copy(this.camPos);
     this.camera.lookAt(this.camLook);
+    if (this.shake > 0.001) {
+      this.shake *= Math.exp(-dt * 3);
+      const a = this.reducedMotion ? 0.08 : 0.35;
+      this.camera.position.x += (Math.random() - 0.5) * this.shake * a;
+      this.camera.position.y += (Math.random() - 0.5) * this.shake * a;
+    }
 
     // Framing offset so the boat isn't hidden behind the UI panel.
     const kf = 1 - Math.exp(-dt * 3);
@@ -1435,8 +1928,17 @@ export class World {
 
   private updateDetections() {
     this.detections = [];
-    if (this.phase !== "run" || !this.pipEl) return;
+    if ((this.phase !== "run" && this.phase !== "explore") || !this.pipEl) return;
     const v = this.tmpA;
+    if (this.phase === "explore") {
+      // The classifier has never seen either of these before.
+      const k = this.kraken;
+      if (this.krakenRise.x > 0.3) {
+        this.detect(k.x, 0.6, k.z, 9, "unknown_large", clamp(0.22 + 0.25 * Math.sin(this.time * 3.1), 0.12, 0.47));
+      }
+      if (this.chest.root.visible) this.detect(COVE.x, ISLET.h, COVE.z, 1.8, this.found ? "chest" : "chest?", 0.81);
+      return;
+    }
     this.stations.forEach((s, i) => {
       if (this.visited[i]) return;
       const d = Math.hypot(s.position[0] - this.state.x, s.position[1] - this.state.z);
@@ -1453,6 +1955,81 @@ export class World {
         conf: clamp(0.99 - d / 120, 0.55, 0.99),
       });
     });
+  }
+
+  private updateSecret(t: number, dt: number) {
+    const chest = this.chest;
+    if (chest.root.visible) {
+      chest.led.visible = Math.sin(t * 6) > 0.3;
+      this.lidOpen += ((this.found ? 1 : 0) - this.lidOpen) * (1 - Math.exp(-dt * 3));
+      chest.lid.rotation.x = -1.2 * this.lidOpen;
+      chest.glow.material.opacity = 0.3 + 0.2 * Math.sin(t * 2.4) + this.lidOpen * 0.5;
+      chest.glow.scale.setScalar(2.2 + this.lidOpen * 1.8);
+      chest.gold.emissiveIntensity = 0.5 + this.lidOpen * 1.2;
+    }
+
+    // Foam rings ride the swell around each rock.
+    const m = this.tmpMatrix;
+    [ISLET, ...ROCKS].forEach((rock, i) => {
+      const r = rock.r * (1 + 0.06 * Math.sin(t * 1.7 + i));
+      m.makeScale(r, 1, r);
+      m.setPosition(rock.x, waveHeight(rock.x, rock.z, t) + 0.03, rock.z);
+      this.foam.setMatrixAt(i, m);
+    });
+    this.foam.instanceMatrix.needsUpdate = true;
+
+    const kv = this.krakenVis;
+    const awake = this.phase === "run" || this.phase === "explore" || this.phase === "complete" || this.phase === "lost";
+    if (!awake) {
+      kv.root.visible = false;
+      return;
+    }
+    const k = this.kraken;
+    // After a kill it stays reared up over the wreck for a moment, then
+    // sinks away with it.
+    const chasing = this.dead ? this.deathAge < 2.2 : k.mode === "chase" || k.mode === "alert";
+    // Roaming, it's a hump in the water; chasing, it rears up.
+    const target = chasing ? 1 : k.mode === "dive" || this.dead ? 0 : 0.55;
+    const rise = clamp(this.krakenRise.step(target, dt), 0, 1.15);
+    kv.root.visible = rise > 0.02;
+    if (!kv.root.visible) return;
+
+    kv.root.position.set(k.x, 0, k.z);
+    kv.root.rotation.y = k.psi;
+    kv.body.position.y = -3.5 + 3.2 * Math.sqrt(rise) + waveHeight(k.x, k.z, t) * 0.8;
+    kv.body.rotation.x = -0.12 * rise + Math.sin(t * 1.3) * 0.04;
+
+    const speed = 1.4 + rise * 2.4;
+    kv.tentacles.forEach((ten) => {
+      // Raised arms tower up during a chase; while roaming one now and then
+      // flicks out of the water.
+      const flick = Math.max(0, Math.sin(t * 0.5 + ten.phase)) ** 3;
+      const up = ten.raised ? (chasing ? rise : rise * (0.35 + 0.9 * flick)) : rise * 0.4;
+      ten.joints.forEach((joint, j) => {
+        const wave = Math.sin(t * speed + ten.phase - j * 0.65);
+        joint.rotation.x = j === 0 ? 1.2 - up * 0.8 + wave * 0.12 : 0.13 + wave * (0.16 + up * 0.2);
+        joint.rotation.z = Math.sin(t * speed * 0.7 + ten.phase * 1.3 - j * 0.5) * 0.15;
+      });
+    });
+
+    kv.eyeMat.color.copy(chasing ? EYE_ANGRY : EYE_CALM);
+    for (const g of kv.eyeGlows) {
+      g.material.color.copy(chasing ? GLOW_ANGRY : GLOW_CALM);
+      g.material.opacity = 0.55 + (chasing ? 0.35 : 0) + 0.1 * Math.sin(t * 7);
+      g.scale.setScalar(chasing ? 1.8 : 1.0);
+    }
+    kv.skin.emissiveIntensity = chasing ? 0.08 + 0.06 * Math.sin(t * 5) : 0.04;
+  }
+
+  // Add a camera detection box for something at (x, y, z) about `size`
+  // metres across, if it is in view and in range.
+  private detect(x: number, y: number, z: number, size: number, label: string, conf: number) {
+    const d = Math.hypot(x - this.state.x, z - this.state.z);
+    if (d > 45) return;
+    const v = this.tmpB.set(x, y, z).project(this.pipCamera);
+    if (v.z > 1 || Math.abs(v.x) > 0.95 || Math.abs(v.y) > 0.95) return;
+    const w = clamp(size / Math.max(d, 1), 0.05, 0.9);
+    this.detections.push({ x: (v.x + 1) / 2 - w / 2, y: (1 - v.y) / 2 - w * 0.6, w, h: w * 0.9, label, conf });
   }
 
   private adaptResolution(rawDt: number) {
@@ -1478,13 +2055,18 @@ export class World {
     const t = this.time;
     this.waterMat.uniforms.uTime.value = t;
 
-    if (this.phase === "run") {
-      const steps = Math.max(1, Math.round((dt * this.simSpeed) / (1 / 120)));
-      const h = (dt * this.simSpeed) / steps;
-      for (let i = 0; i < steps; i++) this.stepSim(h);
-      this.updateTrail(dt * this.simSpeed);
+    if (this.dead) {
+      this.stepDeath(dt);
+    } else if (this.phase === "run" || this.phase === "explore") {
+      const steps = Math.max(1, Math.round(dt / (1 / 120)));
+      const h = dt / steps;
+      for (let i = 0; i < steps; i++) {
+        this.stepSim(h);
+        if (this.dead) break;
+      }
+      this.updateTrail(dt);
       this.updateBeacons();
-    } else if (this.phase !== "complete") {
+    } else if (this.phase !== "complete" && this.phase !== "lost") {
       // Idle: settle the boat at the start, bow to +z.
       const k = Math.exp(-dt * 3);
       this.state.x *= k;
@@ -1501,6 +2083,7 @@ export class World {
     this.updateFroth(dt, t);
     this.updateCables(dt);
     this.updateBuoys(t);
+    this.updateSecret(t, dt);
     this.updateCamera(dt);
     this.updateDetections();
 
@@ -1512,7 +2095,7 @@ export class World {
     // Picture-in-picture: the boat's forward camera, drawn into the rect of
     // a DOM placeholder (measured only when the layout changes).
     const pip = this.pipRect;
-    if (this.phase === "run" && pip) {
+    if ((this.phase === "run" || this.phase === "explore") && pip) {
       if (Math.abs(this.pipCamera.aspect - pip.w / pip.h) > 0.001) {
         this.pipCamera.aspect = pip.w / pip.h;
         this.pipCamera.updateProjectionMatrix();
