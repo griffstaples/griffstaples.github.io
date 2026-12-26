@@ -619,15 +619,231 @@ const buildChest = (dot: THREE.Texture) => {
   return { root, lid, led, glow, gold };
 };
 
+// ───────────────────────── Cthulhu ─────────────────────────
+
+// Smooth 3D value noise, for lumpy flesh.
+const hash3 = (x: number, y: number, z: number) => {
+  const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
+  return s - Math.floor(s);
+};
+const valueNoise = (x: number, y: number, z: number) => {
+  const xi = Math.floor(x);
+  const yi = Math.floor(y);
+  const zi = Math.floor(z);
+  const fx = x - xi;
+  const fy = y - yi;
+  const fz = z - zi;
+  const u = fx * fx * (3 - 2 * fx);
+  const v = fy * fy * (3 - 2 * fy);
+  const w = fz * fz * (3 - 2 * fz);
+  const l = THREE.MathUtils.lerp;
+  const c = (a: number, b: number, d: number) => hash3(xi + a, yi + b, zi + d);
+  return l(
+    l(l(c(0, 0, 0), c(1, 0, 0), u), l(c(0, 1, 0), c(1, 1, 0), u), v),
+    l(l(c(0, 0, 1), c(1, 0, 1), u), l(c(0, 1, 1), c(1, 1, 1), u), v),
+    w
+  );
+};
+const fbm = (x: number, y: number, z: number) =>
+  (valueNoise(x, y, z) + 0.5 * valueNoise(x * 2.1, y * 2.1, z * 2.1) + 0.25 * valueNoise(x * 4.3, y * 4.3, z * 4.3)) / 1.75 - 0.5;
+
+// Push every vertex out along its normal by extra(p), then re-smooth.
+const sculpt = (geo: THREE.BufferGeometry, extra: (p: THREE.Vector3) => number) => {
+  geo.computeVertexNormals();
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const nor = geo.attributes.normal as THREE.BufferAttribute;
+  const p = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i);
+    const d = extra(p);
+    pos.setXYZ(i, p.x + nor.getX(i) * d, p.y + nor.getY(i) * d, p.z + nor.getZ(i) * d);
+  }
+  geo.computeVertexNormals();
+  return geo;
+};
+
+// A lumpy ellipsoid, already placed, for merging into one mesh.
+const blob = (
+  size: [number, number, number],
+  at: [number, number, number],
+  opts: { rot?: [number, number, number]; lump?: number; freq?: number; seg?: number; extra?: (p: THREE.Vector3) => number } = {}
+) => {
+  const seg = opts.seg ?? 28;
+  const geo = new THREE.SphereGeometry(1, seg, Math.round(seg * 0.7));
+  geo.scale(...size);
+  const lump = opts.lump ?? 0.25;
+  const f = opts.freq ?? 0.6;
+  const o = at[0] * 3.1 + at[1] * 1.7;
+  sculpt(geo, (p) => lump * fbm(p.x * f + o, p.y * f, p.z * f) * 2 + (opts.extra ? opts.extra(p) : 0));
+  if (opts.rot) geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...opts.rot)));
+  geo.translate(...at);
+  return geo;
+};
+
+// A tube with a tapering radius whose spine can be moved every frame.
+class Tube {
+  geo = new THREE.BufferGeometry();
+  private pos: Float32Array;
+  private tan: THREE.Vector3[];
+  private nrm = new THREE.Vector3();
+  private bin = new THREE.Vector3();
+  private tmp = new THREE.Vector3();
+  constructor(
+    private segs: number,
+    private radial: number,
+    private radius: (s: number) => number
+  ) {
+    const ring = radial + 1;
+    this.pos = new Float32Array((segs + 1) * ring * 3);
+    const uv = new Float32Array((segs + 1) * ring * 2);
+    const index: number[] = [];
+    for (let i = 0; i <= segs; i++) {
+      for (let j = 0; j <= radial; j++) {
+        uv[(i * ring + j) * 2] = j / radial;
+        uv[(i * ring + j) * 2 + 1] = (i / segs) * 4;
+        if (i < segs && j < radial) {
+          const a = i * ring + j;
+          const b = a + ring;
+          index.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      }
+    }
+    this.geo.setAttribute("position", new THREE.BufferAttribute(this.pos, 3));
+    this.geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    this.geo.setIndex(index);
+    this.tan = Array.from({ length: segs + 1 }, () => new THREE.Vector3());
+  }
+
+  // pts: segs + 1 points along the spine.
+  update(pts: THREE.Vector3[]) {
+    const n = this.segs;
+    for (let i = 0; i <= n; i++) {
+      this.tan[i].subVectors(pts[Math.min(n, i + 1)], pts[Math.max(0, i - 1)]).normalize();
+    }
+    // Parallel-transported frame so the tube never twists.
+    const t0 = this.tan[0];
+    this.nrm.set(0, 0, 1);
+    if (Math.abs(t0.dot(this.nrm)) > 0.9) this.nrm.set(1, 0, 0);
+    this.nrm.sub(this.tmp.copy(t0).multiplyScalar(t0.dot(this.nrm))).normalize();
+    const ring = this.radial + 1;
+    for (let i = 0; i <= n; i++) {
+      const t = this.tan[i];
+      this.nrm.sub(this.tmp.copy(t).multiplyScalar(t.dot(this.nrm))).normalize();
+      this.bin.crossVectors(t, this.nrm);
+      const r = this.radius(i / n);
+      const p = pts[i];
+      for (let j = 0; j <= this.radial; j++) {
+        const a = (j / this.radial) * Math.PI * 2;
+        const c = Math.cos(a) * r;
+        const s = Math.sin(a) * r;
+        const k = (i * ring + j) * 3;
+        this.pos[k] = p.x + this.nrm.x * c + this.bin.x * s;
+        this.pos[k + 1] = p.y + this.nrm.y * c + this.bin.y * s;
+        this.pos[k + 2] = p.z + this.nrm.z * c + this.bin.z * s;
+      }
+    }
+    this.geo.attributes.position.needsUpdate = true;
+    this.geo.computeVertexNormals();
+    this.geo.computeBoundingSphere();
+  }
+}
+
+// A fixed tube along a smooth curve through the given points.
+const staticTube = (points: Array<[number, number, number]>, radius: (s: number) => number, segs = 16, radial = 10, lump = 0) => {
+  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)));
+  const tube = new Tube(segs, radial, radius);
+  tube.update(curve.getPoints(segs));
+  const geo = tube.geo;
+  if (lump > 0) sculpt(geo, (p) => lump * fbm(p.x * 0.9, p.y * 0.9, p.z * 0.9) * 2);
+  return geo;
+};
+
+// Scales and wrinkles, drawn once into a canvas: a bump map for the skin.
+const scaleTexture = () => {
+  const N = 512;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, N, N);
+  // Overlapping rows of scales, each a soft dome with a dark rim.
+  const cell = 22;
+  for (let row = 0; row * cell * 0.72 < N + cell; row++) {
+    for (let col = -1; col * cell < N + cell; col++) {
+      const x = col * cell + (row % 2 ? cell / 2 : 0) + (hash3(row, col, 1) - 0.5) * 6;
+      const y = row * cell * 0.72 + (hash3(row, col, 2) - 0.5) * 6;
+      const r = cell * (0.5 + hash3(row, col, 3) * 0.35);
+      for (const [dx, dy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {
+        const grad = g.createRadialGradient(x + dx - r * 0.2, y + dy - r * 0.25, 1, x + dx, y + dy, r);
+        grad.addColorStop(0, "rgba(220,220,220,1)");
+        grad.addColorStop(0.7, "rgba(130,130,130,1)");
+        grad.addColorStop(1, "rgba(40,40,40,1)");
+        g.fillStyle = grad;
+        g.beginPath();
+        g.ellipse(x + dx, y + dy, r, r * 0.8, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  }
+  // Deep wrinkles running across the grain.
+  g.strokeStyle = "rgba(20,20,20,0.55)";
+  g.lineCap = "round";
+  for (let i = 0; i < 26; i++) {
+    const y0 = hash3(i, 7, 7) * N;
+    g.lineWidth = 2 + hash3(i, 8, 8) * 4;
+    g.beginPath();
+    for (let x = -10; x <= N + 10; x += 16) {
+      const y = y0 + Math.sin(x * 0.02 + i) * 14 + (hash3(i, x, 9) - 0.5) * 6;
+      if (x === -10) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+};
+
+// Stretched veins and creases for the wing membranes.
+const veinTexture = () => {
+  const N = 256;
+  const c = document.createElement("canvas");
+  c.width = c.height = N;
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#808080";
+  g.fillRect(0, 0, N, N);
+  g.lineCap = "round";
+  for (let i = 0; i < 70; i++) {
+    let x = hash3(i, 1, 4) * N;
+    let y = hash3(i, 2, 4) * N;
+    g.strokeStyle = hash3(i, 3, 4) > 0.5 ? "rgba(200,200,200,0.7)" : "rgba(40,40,40,0.7)";
+    g.lineWidth = 1 + hash3(i, 5, 4) * 3;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let k = 0; k < 8; k++) {
+      x += (hash3(i, k, 6) - 0.5) * 18;
+      y += 10 + hash3(i, k, 7) * 14;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(0.12, 0.12); // shape UVs are in metres
+  return tex;
+};
+
 // A giant Cthulhu, about 30 m from the waist to the top of its head. The
 // origin is the middle of the body at the waterline, facing +z; the legs
 // stand on the sea floor out of sight. The arms, face tentacles and wings
-// are all joints that updateCthulhu poses each frame.
-const CTHULHU_TENTACLES = 10;
+// are all posed by updateCthulhu each frame.
+const AXIS_X = new THREE.Vector3(1, 0, 0);
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const CTHULHU_TENTACLES = 12;
+const CTHULHU_TENTACLE_SEGS = 26;
 // Seconds after the grab that the boat goes into the mouth.
 const CTHULHU_EAT_AT = 1.9;
-const CTHULHU_TENTACLE_SEGMENTS = 8;
-const CTHULHU_SEGMENT = 1.7;
 
 const buildCthulhu = (dot: THREE.Texture) => {
   const root = new THREE.Group(); // position, heading, rise and sink
@@ -636,81 +852,112 @@ const buildCthulhu = (dot: THREE.Texture) => {
   const lean = new THREE.Group(); // bends forward at the waist
   bob.add(lean);
 
-  const skin = new THREE.MeshStandardMaterial({ color: "#2d4a3b", roughness: 0.55, metalness: 0.05, emissive: "#0c2418", emissiveIntensity: 0.6 });
-  const dark = new THREE.MeshStandardMaterial({ color: "#1a2b22", roughness: 0.7, emissive: "#06120c", emissiveIntensity: 0.6 });
+  const bump = scaleTexture();
+  const skin = new THREE.MeshStandardMaterial({
+    color: "#5f7466",
+    roughness: 0.78,
+    metalness: 0.02,
+    bumpMap: bump,
+    bumpScale: 2,
+    emissive: "#06140c",
+    emissiveIntensity: 1,
+  });
+  const fold = new THREE.MeshStandardMaterial({ color: "#3e5146", roughness: 0.85, bumpMap: bump, bumpScale: 2, emissive: "#040d08" });
   const wingMat = new THREE.MeshStandardMaterial({
-    color: "#1c2a24",
-    roughness: 0.8,
-    emissive: "#0a1a12",
-    emissiveIntensity: 0.5,
+    color: "#4c5d53",
+    roughness: 0.9,
+    bumpMap: veinTexture(),
+    bumpScale: 4,
+    emissive: "#06120c",
     side: THREE.DoubleSide,
   });
-  const clawMat = new THREE.MeshStandardMaterial({ color: "#c9c2a8", roughness: 0.4 });
+  const clawMat = new THREE.MeshStandardMaterial({ color: "#d8d2bc", roughness: 0.35 });
   const glowCol = new THREE.Color("#b6ff3a");
   const eyeMat = new THREE.MeshBasicMaterial({ color: glowCol, toneMapped: false });
 
-  // Legs, mostly under the water.
+  // Legs, mostly under the water: thick, scaly, bent at the knee.
+  const legGeos = [1, -1].flatMap((side) => [
+    staticTube([[3.6 * side, 0, 0], [4.6 * side, -7, 3], [4.2 * side, -16, 2], [3.8 * side, -26, -1]], (s) => 2.9 - s * 1.1, 14, 12, 0.35),
+    blob([3, 2.6, 3.2], [4.6 * side, -7.5, 3], { lump: 0.4 }),
+  ]);
+  bob.add(new THREE.Mesh(mergeGeometries(legGeos), skin));
+
+  // The torso: a hunched, heavily muscled trunk with growths on the
+  // shoulders, all one mesh.
+  const torsoGeos: THREE.BufferGeometry[] = [
+    blob([6.8, 7.4, 5.2], [0, 9.6, -0.2], { lump: 0.35 }), // rib cage
+    blob([5.6, 6, 4.4], [0, 2.8, 0.6], { lump: 0.3 }), // gut
+    blob([7.4, 3.4, 4.6], [0, 14.2, -1.6], { lump: 0.4 }), // shoulder hump
+  ];
   for (const side of [1, -1]) {
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.8, 26, 10), skin);
-    leg.position.set(3.4 * side, -14, 0);
-    bob.add(leg);
+    torsoGeos.push(blob([3.7, 2.7, 2], [3.2 * side, 11.2, 3.6], { rot: [0.2, side * 0.25, side * -0.2], lump: 0.2 })); // pecs
+    torsoGeos.push(blob([3.6, 3.5, 3.6], [7.4 * side, 13, 0], { lump: 0.5, freq: 0.9 })); // deltoid
+    torsoGeos.push(blob([2.6, 5.5, 3], [5.2 * side, 7, 1], { rot: [0, 0, side * 0.3], lump: 0.3 })); // flank
+    // Barnacle-like growths over the shoulder.
+    for (let i = 0; i < 14; i++) {
+      const a = hash3(i, side, 3) * Math.PI * 2;
+      const b = hash3(i, side, 4) * 1.2;
+      const r = 0.25 + hash3(i, side, 5) * 0.45;
+      torsoGeos.push(
+        blob([r, r * 0.8, r], [7.4 * side + Math.cos(a) * 3.2 * Math.sin(b + 0.3), 13 + Math.cos(b) * 3.3, Math.sin(a) * 3 * Math.sin(b + 0.3)], {
+          seg: 10,
+          lump: 0.05,
+        })
+      );
+    }
   }
-
-  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin);
-  torso.scale.set(7.5, 10, 5.5);
-  torso.position.set(0, 6, -0.5);
-  lean.add(torso);
-  // Scaly ridges down the belly.
+  // Ridged belly plates.
   for (let i = 0; i < 6; i++) {
-    const ridge = new THREE.Mesh(new THREE.TorusGeometry(4.6 - Math.abs(i - 2) * 0.5, 0.35, 6, 16, Math.PI), dark);
-    ridge.position.set(0, 1 + i * 2.2, 3.4 + Math.sin((i / 5) * Math.PI) * 1.2);
-    ridge.rotation.set(0, 0, Math.PI);
-    ridge.scale.set(1, 0.35, 1);
-    lean.add(ridge);
+    torsoGeos.push(blob([3.6 - Math.abs(i - 2.5) * 0.35, 0.7, 1], [0, 0.6 + i * 1.7, 4.6 - Math.abs(i - 3) * 0.25], { lump: 0.08, seg: 16 }));
   }
+  lean.add(new THREE.Mesh(mergeGeometries(torsoGeos.map((g) => g.toNonIndexed())), skin));
 
-  // The head: a great octopus dome swept up and back, with burning eyes and
-  // a beard of tentacles hiding the mouth.
+  // The head: a ridged octopus dome swept up and back, heavy brows over
+  // deep-set burning eyes, and a beard of tentacles over the mouth.
   const head = new THREE.Group();
-  head.position.set(0, 16.5, 1.2);
+  head.position.set(0, 15.2, 3.6);
   lean.add(head);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skin);
-  dome.scale.set(5.6, 8.5, 6.2);
-  dome.position.set(0, 5.2, -2.6);
-  dome.rotation.x = -0.55;
-  head.add(dome);
-  const brow = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), dark);
-  brow.scale.set(5.2, 1.4, 2.2);
-  brow.position.set(0, 4.4, 2.4);
-  head.add(brow);
-  const face = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), skin);
-  face.scale.set(4.6, 4.2, 3.6);
-  face.position.set(0, 2, 1.4);
-  head.add(face);
+  const headGeos: THREE.BufferGeometry[] = [
+    blob([5, 7.6, 6], [0, 6.4, -3.4], {
+      rot: [-0.7, 0, 0],
+      lump: 0.25,
+      // Deep grooves wrapping round the dome.
+      extra: (p) => 0.45 * Math.sin(p.y * 1.6 + fbm(p.x * 0.5, p.y * 0.5, p.z * 0.5) * 4) - Math.max(0, Math.abs(p.x) - 4) * 0.2,
+    }),
+    blob([4.4, 3.8, 4], [0, 2.4, 1.2], { lump: 0.25 }), // face
+    blob([1.8, 1.6, 1.8], [2.6, 1.2, 2.4], { lump: 0.2 }), // cheeks
+    blob([1.8, 1.6, 1.8], [-2.6, 1.2, 2.4], { lump: 0.2 }),
+  ];
+  for (const side of [1, -1]) {
+    // Brow ridge, angled down toward the middle for a scowl.
+    headGeos.push(blob([2.3, 0.65, 1.1], [1.85 * side, 4.25, 4.0], { rot: [0.35, side * 0.4, side * 0.3], lump: 0.08, seg: 20 }));
+    // Wrinkled pouches under the eyes.
+    headGeos.push(blob([1.4, 0.5, 0.6], [2.0 * side, 2.85, 4.1], { rot: [0, side * 0.35, side * -0.1], lump: 0.06, seg: 16 }));
+  }
+  head.add(new THREE.Mesh(mergeGeometries(headGeos.map((g) => g.toNonIndexed())), skin));
+
   const eyeGlows: THREE.Sprite[] = [];
   for (const side of [1, -1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 8), eyeMat);
-    eye.scale.set(1.3, 0.75, 0.6);
-    eye.position.set(2.3 * side, 3.4, 4.5);
-    eye.rotation.z = side * -0.25;
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 10), eyeMat);
+    eye.scale.set(1.3, 0.45, 0.5);
+    eye.position.set(2.05 * side, 3.55, 4.55);
+    eye.rotation.z = side * 0.3;
     head.add(eye);
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false })
     );
-    glow.scale.setScalar(7);
-    glow.position.set(2.3 * side, 3.4, 5);
+    glow.scale.setScalar(3.5);
+    glow.position.set(2.05 * side, 3.55, 5.1);
     head.add(glow);
     eyeGlows.push(glow);
   }
+
   // The mouth, a glowing pit behind the tentacles.
   const mouth = new THREE.Group();
-  mouth.position.set(0, 0.6, 4.2);
+  mouth.position.set(0, 0.9, 4.4);
   head.add(mouth);
-  const gullet = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 14, 10),
-    new THREE.MeshBasicMaterial({ color: "#0d1a05" })
-  );
-  gullet.scale.set(2.4, 1.6, 0.8);
+  const gullet = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: "#0d1a05" }));
+  gullet.scale.set(2.2, 1.5, 0.8);
   mouth.add(gullet);
   const mouthGlow = new THREE.Sprite(
     new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })
@@ -719,107 +966,122 @@ const buildCthulhu = (dot: THREE.Texture) => {
   mouthGlow.position.z = 0.8;
   mouth.add(mouthGlow);
 
-  const segGeos = Array.from({ length: CTHULHU_TENTACLE_SEGMENTS }, (_, j) => {
-    const r0 = 0.75 * (1 - j / CTHULHU_TENTACLE_SEGMENTS) + 0.08;
-    const r1 = 0.75 * (1 - (j + 1) / CTHULHU_TENTACLE_SEGMENTS) + 0.08;
-    const geo = new THREE.CylinderGeometry(r1, r0, CTHULHU_SEGMENT * 1.08, 8);
-    geo.translate(0, -CTHULHU_SEGMENT / 2, 0); // hangs down from the joint
-    return geo;
-  });
-  const tentacles: Array<{ base: THREE.Group; joints: THREE.Group[]; phase: number; side: number }> = [];
+  // Face tentacles: smooth tapering tubes, longest in the middle, rooted in
+  // an arc round the mouth. updateCthulhu bends their spines.
+  const tentacles: Array<{ tube: Tube; root: THREE.Vector3; length: number; phase: number; side: number; pts: THREE.Vector3[] }> = [];
   for (let i = 0; i < CTHULHU_TENTACLES; i++) {
     const u = (i / (CTHULHU_TENTACLES - 1)) * 2 - 1; // -1..1 across the face
-    const base = new THREE.Group();
-    base.position.set(u * 3.4, 0.2 - (1 - u * u) * 0.8, 3.6 + (1 - u * u) * 1.4);
-    base.rotation.y = u * 0.5;
-    head.add(base);
-    const joints: THREE.Group[] = [];
-    let parent: THREE.Object3D = base;
-    const length = 1 - Math.abs(u) * 0.3;
-    for (let j = 0; j < CTHULHU_TENTACLE_SEGMENTS; j++) {
-      const joint = new THREE.Group();
-      if (j > 0) joint.position.y = -CTHULHU_SEGMENT * length;
-      const seg = new THREE.Mesh(segGeos[j], j % 2 ? skin : dark);
-      seg.scale.y = length;
-      joint.add(seg);
-      parent.add(joint);
-      joints.push(joint);
-      parent = joint;
-    }
-    tentacles.push({ base, joints, phase: i * 1.3, side: u });
+    const middle = 1 - u * u;
+    const r0 = 0.55 + middle * 0.3;
+    const tube = new Tube(CTHULHU_TENTACLE_SEGS, 9, (s) => r0 * Math.pow(1 - s, 0.85) + 0.05 + (s < 0.08 ? (0.08 - s) * 4 : 0));
+    const mesh = new THREE.Mesh(tube.geo, i % 3 === 1 ? fold : skin);
+    mesh.frustumCulled = false;
+    head.add(mesh);
+    tentacles.push({
+      tube,
+      root: new THREE.Vector3(u * 3.2, 1.6 - middle * 1.6 + Math.abs(u) * 0.4, 3.4 + middle * 1.6),
+      length: 9 + middle * 7 + hash3(i, 2, 2) * 1.5,
+      phase: i * 1.37,
+      side: u,
+      pts: Array.from({ length: CTHULHU_TENTACLE_SEGS + 1 }, () => new THREE.Vector3()),
+    });
   }
 
-  // Arms: shoulder → elbow → clawed hand. Rest pose hangs straight down.
+  // Arms: shoulder → elbow → clawed hand. The rest pose hangs straight down.
   const ARM = 11;
   const arms = [1, -1].map((side) => {
     const shoulder = new THREE.Group();
     shoulder.position.set(7.6 * side, 12.5, 0);
     lean.add(shoulder);
-    const upper = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.5, ARM, 10), skin);
-    upper.position.y = -ARM / 2;
-    shoulder.add(upper);
+    const upper = staticTube(
+      [[0, 1, 0], [0.3 * side, -3, 0.4], [0, -7, 0.2], [0, -ARM, 0]],
+      (s) => 2.1 + Math.sin(Math.PI * Math.min(1, s * 1.2)) * 0.55 - s * 0.6,
+      14,
+      12,
+      0.25
+    );
+    shoulder.add(new THREE.Mesh(upper, skin));
     const elbow = new THREE.Group();
     elbow.position.y = -ARM;
     shoulder.add(elbow);
-    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), skin));
-    const fore = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, ARM, 10), skin);
-    fore.position.y = -ARM / 2;
-    elbow.add(fore);
+    const fore = staticTube(
+      [[0, 0.8, 0], [0, -3, 0.3], [0, -7, 0.1], [0, -ARM, 0]],
+      (s) => 1.75 + Math.sin(Math.PI * (s * 0.6 + 0.1)) * 0.45 - s * 0.75,
+      14,
+      12,
+      0.25
+    );
+    elbow.add(new THREE.Mesh(mergeGeometries([fore, blob([1.8, 1.8, 1.8], [0, 0, -0.3], { lump: 0.3, seg: 14 })].map((g) => g.toNonIndexed())), skin));
     const hand = new THREE.Group();
-    hand.position.y = -ARM - 0.6;
+    hand.position.y = -ARM - 0.4;
     elbow.add(hand);
-    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin);
-    palm.scale.set(2.2, 1.6, 1.4);
-    hand.add(palm);
+    hand.add(new THREE.Mesh(blob([2.2, 1.9, 1.3], [0, -0.6, 0.2], { lump: 0.25, seg: 18 }), skin));
+    // Long knuckled fingers ending in hooked claws.
     const fingers: THREE.Group[] = [];
     for (let f = 0; f < 4; f++) {
       const finger = new THREE.Group();
-      finger.position.set((f - 1.5) * 1.1, -1.2, f === 0 || f === 3 ? 0.2 : 0.6);
-      finger.rotation.z = (f - 1.5) * 0.12;
+      finger.position.set((f - 1.5) * 1.05, -1.9, f === 0 || f === 3 ? 0.3 : 0.7);
+      finger.rotation.z = (f - 1.5) * 0.14;
       hand.add(finger);
-      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 3.2, 6), skin);
-      bone.position.y = -1.6;
-      finger.add(bone);
-      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2, 6), clawMat);
-      claw.position.y = -4.1;
-      claw.rotation.x = Math.PI;
+      const len = f === 0 || f === 3 ? 3.4 : 4.2;
+      const bone = staticTube([[0, 0.3, 0], [0, -len * 0.45, 0.25], [0, -len, 0.7]], (s) => 0.5 - s * 0.18 + Math.sin(s * Math.PI * 2) * 0.05, 10, 8);
+      finger.add(new THREE.Mesh(bone, skin));
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.33, 2.2, 8), clawMat);
+      claw.position.set(0, -len - 0.8, 1.2);
+      claw.rotation.x = Math.PI + 0.5;
       finger.add(claw);
       fingers.push(finger);
     }
     // Where a caught boat sits in the hand.
     const grip = new THREE.Object3D();
-    grip.position.set(0, -2.6, 1.6);
+    grip.position.set(0, -2.8, 1.7);
     hand.add(grip);
     return { shoulder, elbow, hand, fingers, grip, side };
   });
 
-  // Wings: ragged bat membranes folded behind the shoulders.
+  // Wings: ragged bat membranes stretched between long finger bones, with
+  // a hooked spur at the top.
+  const W: [number, number] = [9, 17]; // the wrist, at the top of the wing
+  const tips: Array<[number, number]> = [[19, 9], [18, 1], [13.5, -4.5], [7, -7]];
   const wingShape = new THREE.Shape();
   wingShape.moveTo(0, 0);
-  wingShape.lineTo(2, 7);
-  wingShape.lineTo(8, 13);
-  wingShape.lineTo(17, 15);
-  wingShape.quadraticCurveTo(15, 10, 17, 6);
-  wingShape.quadraticCurveTo(13, 5, 13.5, 1);
-  wingShape.quadraticCurveTo(10, 1, 9.5, -3);
-  wingShape.quadraticCurveTo(6, -1.5, 4, -5);
+  wingShape.quadraticCurveTo(3, 10, W[0], W[1]);
+  wingShape.lineTo(tips[0][0], tips[0][1]);
+  for (let i = 1; i < tips.length; i++) {
+    const [ax, ay] = tips[i - 1];
+    const [bx, by] = tips[i];
+    const mx = (ax + bx) / 2;
+    const my = (ay + by) / 2;
+    // Scalloped edge between finger tips, with a tattered drip.
+    wingShape.quadraticCurveTo(mx + (W[0] - mx) * 0.35, my + (W[1] - my) * 0.35, mx + (W[0] - mx) * 0.12, my + (W[1] - my) * 0.12 - 0.3);
+    wingShape.lineTo(mx + (W[0] - mx) * 0.1 + 0.3, my + (W[1] - my) * 0.1 - 2.2);
+    wingShape.lineTo(mx + (W[0] - mx) * 0.14 + 0.6, my + (W[1] - my) * 0.14 - 0.4);
+    wingShape.quadraticCurveTo(bx + (W[0] - bx) * 0.2, by + (W[1] - by) * 0.2, bx, by);
+  }
+  wingShape.quadraticCurveTo(3, -6, 0, -3);
   wingShape.lineTo(0, 0);
-  const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+  const wingGeo = new THREE.ShapeGeometry(wingShape, 10);
+  const boneR = (r0: number, r1: number) => (s: number) => r0 + (r1 - r0) * s;
+  const wingBones = (side: number) => {
+    const geos = [
+      staticTube([[0, 0, 0], [3 * side, 10, 0.3], [W[0] * side, W[1], 0]], boneR(0.7, 0.45), 14, 8, 0.1),
+      // The hooked spur.
+      staticTube([[W[0] * side, W[1], 0], [(W[0] + 0.2) * side, W[1] + 2.6, 0.2], [(W[0] - 1.2) * side, W[1] + 4.3, 0.6]], boneR(0.5, 0.06), 10, 8),
+      blob([0.8, 0.8, 0.8], [W[0] * side, W[1], 0], { seg: 12, lump: 0.1 }),
+      ...tips.map(([x, y]) =>
+        staticTube([[W[0] * side, W[1], 0], [((W[0] + x) / 2) * side, (W[1] + y) / 2 + 0.6, 0.15], [x * side, y, 0]], boneR(0.42, 0.08), 12, 6)
+      ),
+    ];
+    return mergeGeometries(geos.map((g) => g.toNonIndexed()));
+  };
   const wings = [1, -1].map((side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(2.8 * side, 13.5, -4.2);
+    pivot.position.set(3 * side, 14, -4.6);
     lean.add(pivot);
     const membrane = new THREE.Mesh(wingGeo, wingMat);
     membrane.scale.x = side;
     pivot.add(membrane);
-    // Finger bones along the leading edges.
-    for (const [x, y] of [[17, 15], [17, 6], [13.5, 1], [9.5, -3]]) {
-      const len = Math.hypot(x, y);
-      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, len, 5), dark);
-      bone.position.set((x / 2) * side, y / 2, 0.05);
-      bone.rotation.z = Math.atan2(y, x * side) - Math.PI / 2;
-      pivot.add(bone);
-    }
+    pivot.add(new THREE.Mesh(wingBones(side), skin));
     return { pivot, side };
   });
 
@@ -1014,6 +1276,9 @@ export class World {
   private cthulhuHand = new THREE.Vector3();
   private cthulhuMouth = new THREE.Vector3();
   private cthulhuHead = new THREE.Vector3();
+  private cthulhuLight = new THREE.PointLight("#d4ff9a", 0, 80, 1.6);
+  private ctDir = new THREE.Vector3();
+  private ctQuat = new THREE.Quaternion();
   // While eaten: the boat sits in the claw, then shrinks into the mouth.
   private carried = false;
   private carryY = 0;
@@ -1128,7 +1393,7 @@ export class World {
     this.scene.add(field.rocks, field.foam);
     this.scene.add(this.chest.root);
     this.scene.add(this.krakenVis.root);
-    this.scene.add(this.cthulhuVis.root);
+    this.scene.add(this.cthulhuVis.root, this.cthulhuLight);
 
     // Wake trail
     this.trailPositions = new Float32Array(600 * 3);
@@ -2296,6 +2561,7 @@ export class World {
     const v = this.cthulhuVis;
     if (c.mode === "idle") {
       v.root.visible = false;
+      this.cthulhuLight.intensity = 0;
       this.cthulhuRise = -45;
       this.cthulhuFocus += (0 - this.cthulhuFocus) * (1 - Math.exp(-dt * 2));
       return;
@@ -2377,17 +2643,27 @@ export class World {
       });
     }
 
-    // Face tentacles writhe, and peel apart from the mouth to feed.
+    // Face tentacles hang and writhe, curling at the tips, and peel open
+    // like a flower to feed.
     const splayK = this.cthulhuSplay;
+    const dir = this.ctDir;
+    const q = this.ctQuat;
     for (const tn of v.tentacles) {
-      const out = splayK * (0.9 + Math.abs(tn.side) * 0.4);
-      tn.base.rotation.x = -0.25 - out * 1.1;
-      tn.base.rotation.z = tn.side * out * 0.9;
-      tn.joints.forEach((j, n) => {
-        if (n === 0) return;
-        j.rotation.x = Math.sin(t * 2.2 - n * 0.7 + tn.phase) * 0.22 - out * 0.15 + 0.06;
-        j.rotation.z = Math.cos(t * 1.7 - n * 0.6 + tn.phase) * 0.12;
-      });
+      const n = tn.pts.length - 1;
+      const ds = tn.length / n;
+      dir.set(tn.side * (0.25 + splayK * 1.1), -0.85 + splayK * 0.8, 0.5 + splayK * 0.4).normalize();
+      tn.pts[0].copy(tn.root);
+      const hang = 1 - splayK * 0.85;
+      for (let k = 1; k <= n; k++) {
+        const s = k / n;
+        const droop = hang * (s < 0.4 ? 1.6 : s > 0.7 ? -5 : 0) - splayK * 1.2 * s;
+        const pitchK = droop + Math.sin(t * 2.1 - s * 5 + tn.phase) * 1.3;
+        const yawK = Math.sin(t * 1.5 - s * 4 + tn.phase * 1.7) * 1.1 + tn.side * (0.5 + splayK * 1.5) * s;
+        dir.applyQuaternion(q.setFromAxisAngle(AXIS_X, pitchK / n));
+        dir.applyQuaternion(q.setFromAxisAngle(AXIS_Y, yawK / n));
+        tn.pts[k].copy(tn.pts[k - 1]).addScaledVector(dir, ds);
+      }
+      tn.tube.update(tn.pts);
     }
 
     // Wings half-folded, flexing; they flare wide for the grab.
@@ -2404,12 +2680,16 @@ export class World {
       g.scale.setScalar(6 + reachK * 3);
     });
     v.mouthGlow.material.opacity = splayK * pulse;
+    v.mouth.scale.setScalar(Math.max(0.01, splayK));
 
     // Where the claw and mouth are, for carrying and eating the boat.
     v.root.updateMatrixWorld();
     v.arms[0].grip.getWorldPosition(this.cthulhuHand);
     v.mouth.getWorldPosition(this.cthulhuMouth);
     v.head.getWorldPosition(this.cthulhuHead);
+    // Its eyes light up the water (and the boat) in front of it.
+    this.cthulhuLight.position.set(this.cthulhuHead.x + Math.sin(c.psi) * 14, this.cthulhuHead.y + 6, this.cthulhuHead.z + Math.cos(c.psi) * 14);
+    this.cthulhuLight.intensity = 40 * clamp((this.cthulhuRise + 30) / 30, 0, 1) * pulse;
 
     // White water churning round its waist as it wades.
     if (this.cthulhuRise > -20 && c.mode !== "leave") {
