@@ -917,6 +917,8 @@ const buildCthulhu = (dot: THREE.Texture) => {
   const head = new THREE.Group();
   head.position.set(0, 15.2, 3.6);
   lean.add(head);
+  // Depth of the front of the face (the blob below) at a given x, y.
+  const faceZ = (x: number, y: number) => 1.2 + 4 * Math.sqrt(Math.max(0, 1 - (x / 4.4) ** 2 - ((y - 2.4) / 3.8) ** 2));
   const headGeos: THREE.BufferGeometry[] = [
     blob([5, 7.6, 6], [0, 6.4, -3.4], {
       rot: [-0.7, 0, 0],
@@ -929,11 +931,16 @@ const buildCthulhu = (dot: THREE.Texture) => {
     blob([1.8, 1.6, 1.8], [-2.6, 1.2, 2.4], { lump: 0.2 }),
   ];
   for (const side of [1, -1]) {
-    // Brow ridge, angled down toward the middle for a scowl.
-    headGeos.push(blob([2.3, 0.65, 1.1], [1.85 * side, 4.25, 4.0], { rot: [0.35, side * 0.4, side * 0.3], lump: 0.08, seg: 20 }));
-    // Wrinkled pouches under the eyes.
-    headGeos.push(blob([1.4, 0.5, 0.6], [2.0 * side, 2.85, 4.1], { rot: [0, side * 0.35, side * -0.1], lump: 0.06, seg: 16 }));
+    // Faint pouches under the eyes.
+    headGeos.push(blob([1.2, 0.4, 0.5], [2.0 * side, 2.9, 3.95], { rot: [0, side * 0.35, side * -0.1], lump: 0.04, seg: 16 }));
   }
+  // One heavy brow ridge running across the face, dipping in the middle
+  // for a scowl and thickest over each eye. Its ends sink into the head.
+  const browPts = [-3.5, -2.6, -1.6, -0.7, 0, 0.7, 1.6, 2.6, 3.5].map((x): [number, number, number] => {
+    const y = 3.85 + Math.min(Math.abs(x), 2.2) * 0.16 - Math.max(0, Math.abs(x) - 2.6) * 0.35;
+    return [x, y, faceZ(x, y) + (Math.abs(x) > 3 ? -0.5 : 0.2)];
+  });
+  headGeos.push(staticTube(browPts, (s) => 0.35 + 0.55 * Math.pow(Math.abs(Math.sin(s * Math.PI * 2)), 0.6), 32, 10, 0.06));
   head.add(new THREE.Mesh(mergeGeometries(headGeos.map((g) => g.toNonIndexed())), skin));
 
   const eyeGlows: THREE.Sprite[] = [];
@@ -947,7 +954,7 @@ const buildCthulhu = (dot: THREE.Texture) => {
       new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false })
     );
     glow.scale.setScalar(3.5);
-    glow.position.set(2.05 * side, 3.55, 5.1);
+    glow.position.set(2.05 * side, 3.55, 6.4); // clear of the face, or the face clips it
     head.add(glow);
     eyeGlows.push(glow);
   }
@@ -963,7 +970,7 @@ const buildCthulhu = (dot: THREE.Texture) => {
     new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })
   );
   mouthGlow.scale.setScalar(9);
-  mouthGlow.position.z = 0.8;
+  mouthGlow.position.z = 2.4; // clear of the face, or the face clips it
   mouth.add(mouthGlow);
 
   // Face tentacles: smooth tapering tubes, longest in the middle, rooted in
@@ -979,7 +986,8 @@ const buildCthulhu = (dot: THREE.Texture) => {
     head.add(mesh);
     tentacles.push({
       tube,
-      root: new THREE.Vector3(u * 3.2, 1.6 - middle * 1.6 + Math.abs(u) * 0.4, 3.4 + middle * 1.6),
+      // Rooted just under the skin, so the open end of the tube never shows.
+      root: new THREE.Vector3(u * 3.2, 1.6 - middle * 1.6 + Math.abs(u) * 0.4, faceZ(u * 3.2, 1.6 - middle * 1.6 + Math.abs(u) * 0.4) - 0.7),
       length: 9 + middle * 7 + hash3(i, 2, 2) * 1.5,
       phase: i * 1.37,
       side: u,
@@ -2681,6 +2689,7 @@ export class World {
     });
     v.mouthGlow.material.opacity = splayK * pulse;
     v.mouth.scale.setScalar(Math.max(0.01, splayK));
+    v.mouth.visible = splayK > 0.02;
 
     // Where the claw and mouth are, for carrying and eating the boat.
     v.root.updateMatrixWorld();
