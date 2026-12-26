@@ -5,7 +5,7 @@ import { Colours } from "styles/Colours";
 import { Breakpoints } from "styles/Breakpoints";
 import { CONTROLLERS, DEATH, LINKS, SECRET, Station } from "./content";
 import { COVE, ROCKS, SECRET_BIN, SECRET_KHZ } from "./secret";
-import { SAFE, WARN_DISTANCE } from "./shark";
+import { SAFE, WARN_DISTANCE } from "./cthulhu";
 import { ControllerConfig, ControllerId, SecretTelemetry, Telemetry, TeleopInput } from "./types";
 import type { World } from "./World";
 import { LogConsole, LogLine, PID_PRESETS } from "./Steps";
@@ -277,7 +277,7 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean; 
         {trail && <polyline points={trail} fill="none" stroke={Colours.NeonBlue} strokeWidth="1.5" strokeOpacity="0.8" />}
         {wide && <SurveyEdge size={S} m={m} />}
         {ex && <SonarOverlay t={t} ex={ex} size={S} m={m} scale={scale} bx={bx} by={by} />}
-        {t.shark && <SharkBlip t={t} size={S} m={m} />}
+        {t.cthulhu && <CthulhuBlip t={t} size={S} m={m} />}
         {stations.map((s, i) => {
           const [x, y] = mapPoint(s.position[0], s.position[1], S, m);
           const done = t.visited[i];
@@ -301,7 +301,7 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean; 
   );
 };
 
-// The edge of the survey area: past it, the shark.
+// The edge of the survey area: past it, Cthulhu.
 const SurveyEdge: React.FC<{ size: number; m: MapBounds }> = ({ size, m }) => {
   const [x0, y0] = mapPoint(SAFE.xMax, SAFE.zMax, size, m);
   const [x1, y1] = mapPoint(SAFE.xMin, SAFE.zMin, size, m);
@@ -319,9 +319,9 @@ const SurveyEdge: React.FC<{ size: number; m: MapBounds }> = ({ size, m }) => {
   );
 };
 
-const SharkBlip: React.FC<{ t: Telemetry; size: number; m: MapBounds }> = ({ t, size, m }) => {
-  if (!t.shark) return null;
-  const [x, y] = mapPoint(t.shark.x, t.shark.z, size, m);
+const CthulhuBlip: React.FC<{ t: Telemetry; size: number; m: MapBounds }> = ({ t, size, m }) => {
+  if (!t.cthulhu) return null;
+  const [x, y] = mapPoint(t.cthulhu.x, t.cthulhu.z, size, m);
   return <KrakenBlip $chasing cx={x} cy={y} r={6} fill={POWER_COLOUR} />;
 };
 
@@ -1112,8 +1112,8 @@ export const RunHud: React.FC<Props> = ({
   const ex = t.secret;
   const kraken = ex?.kraken;
   const chasing = kraken?.mode === "chase" || kraken?.mode === "alert";
-  const alarm = t.shark
-    ? `⚠ SOMETHING HUGE · ${t.shark.dist.toFixed(0)} m`
+  const alarm = t.cthulhu
+    ? `⚠ SOMETHING HUGE · ${t.cthulhu.dist.toFixed(0)} m`
     : t.edge < 0
       ? "⚠ OUTSIDE SURVEY AREA"
       : chasing && kraken
@@ -1556,7 +1556,7 @@ const LostActions = styled.div`
   }
 `;
 
-export const LostCard: React.FC<{ cause: "kraken" | "shark"; onRevive: () => void; onRetry: () => void }> = ({
+export const LostCard: React.FC<{ cause: "kraken" | "cthulhu"; onRevive: () => void; onRetry: () => void }> = ({
   cause,
   onRevive,
   onRetry,
