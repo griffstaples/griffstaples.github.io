@@ -669,78 +669,100 @@ const TagStage = styled.div`
   margin: 0 0 16px;
   border-radius: 6px;
   aspect-ratio: 16 / 7;
+  padding: 10px 0 6px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   background: radial-gradient(ellipse at 50% 60%, rgba(255, 195, 90, 0.22), rgba(10, 18, 20, 0.9) 70%);
 `;
 
-// A livestock ear tag with the calf's name on it.
-const EarTag = styled.div`
-  position: relative;
-  margin-top: 26px;
-  width: 150px;
-  height: 104px;
-  background: #f5c518;
-  border-radius: 18px 18px 44px 44px;
-  transform: rotate(-7deg);
-  box-shadow: inset 0 -6px 0 rgba(0, 0, 0, 0.12), 0 10px 30px rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  font-family: ${mono};
-  font-weight: 800;
-  font-size: 22px;
-  line-height: 1.05;
-  letter-spacing: 0.04em;
-  color: #1b1b1b;
-
-  /* The neck the tag hangs from, with its hole. */
-  &::before {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: -30px;
-    width: 48px;
-    height: 40px;
-    transform: translateX(-50%);
-    background: #f5c518;
-    border-radius: 14px 14px 4px 4px;
-  }
-  &::after {
-    content: "";
-    position: absolute;
-    left: 50%;
-    top: -20px;
-    width: 14px;
-    height: 14px;
-    transform: translateX(-50%);
-    border-radius: 50%;
-    background: #0a1214;
-  }
+// A baby bull wearing a livestock ear tag with his name on it.
+const CalfSvg = styled.svg`
+  display: block;
+  height: 100%;
+  max-width: 100%;
 `;
 
-export const TreasureCard: React.FC<{ onClose: () => void; closeLabel: string; onDebrief?: () => void }> = ({
-  onClose,
-  closeLabel,
-  onDebrief,
-}) => {
+const CALF = {
+  hide: "#8a5a3b",
+  hideDark: "#6e4529",
+  blaze: "#f4ede2",
+  muzzle: "#e8a99e",
+  earInner: "#d98f82",
+  horn: "#efe2c4",
+  tag: "#f5c518",
+  tagShade: "#d9ab0c",
+};
+
+const CalfWithTag: React.FC = () => (
+  <CalfSvg viewBox="0 0 260 160" role="img" aria-label="A baby bull with a yellow ear tag that reads Big Griff">
+    {/* Ears */}
+    <g transform="rotate(-18 66 70)">
+      <ellipse cx="66" cy="70" rx="32" ry="14" fill={CALF.hide} />
+      <ellipse cx="70" cy="71" rx="21" ry="7.5" fill={CALF.earInner} />
+    </g>
+    <g transform="rotate(18 174 70)">
+      <ellipse cx="174" cy="70" rx="32" ry="14" fill={CALF.hide} />
+      <ellipse cx="170" cy="71" rx="21" ry="7.5" fill={CALF.earInner} />
+    </g>
+    {/* Horn nubs: he's a little bull */}
+    <ellipse cx="97" cy="36" rx="8" ry="7" fill={CALF.horn} />
+    <ellipse cx="143" cy="36" rx="8" ry="7" fill={CALF.horn} />
+    {/* Head */}
+    <path
+      d="M120 30 C 150 30 166 50 164 78 C 162 100 152 112 120 116 C 88 112 78 100 76 78 C 74 50 90 30 120 30 Z"
+      fill={CALF.hide}
+    />
+    {/* White blaze down the face */}
+    <path d="M120 36 C 132 44 134 62 127 84 L 120 102 L 113 84 C 106 62 108 44 120 36 Z" fill={CALF.blaze} />
+    {/* Tuft */}
+    <path d="M108 34 q6 -12 12 -2 q6 -12 12 2 q-12 -6 -24 0 z" fill={CALF.hideDark} />
+    {/* Eyes */}
+    <circle cx="98" cy="72" r="6" fill="#1a1110" />
+    <circle cx="142" cy="72" r="6" fill="#1a1110" />
+    <circle cx="100" cy="70" r="1.8" fill="#fff" />
+    <circle cx="144" cy="70" r="1.8" fill="#fff" />
+    {/* Muzzle */}
+    <ellipse cx="120" cy="114" rx="33" ry="22" fill={CALF.muzzle} />
+    <ellipse cx="108" cy="113" rx="4.5" ry="6" fill="#7a4a44" transform="rotate(-12 108 113)" />
+    <ellipse cx="132" cy="113" rx="4.5" ry="6" fill="#7a4a44" transform="rotate(12 132 113)" />
+    <path d="M110 127 q10 6 20 0" stroke="#7a4a44" strokeWidth="2" fill="none" strokeLinecap="round" />
+    {/* The ear tag, hanging from his left ear */}
+    <g transform="translate(193 76) rotate(9)">
+      <path
+        d="M -7 0 h 14 v 8 h 15 q 7 0 7 7 v 20 q 0 18 -18 18 h -22 q -18 0 -18 -18 v -20 q 0 -7 7 -7 h 15 z"
+        fill={CALF.tag}
+      />
+      <path d="M -29 44 q 6 9 18 9 h 22 q 12 0 18 -9 v -2 q -6 7 -18 7 h -22 q -12 0 -18 -7 z" fill={CALF.tagShade} />
+      <circle cx="0" cy="3" r="3.2" fill={CALF.tagShade} />
+      {SECRET.tag.split(" ").map((word, i) => (
+        <text
+          key={word}
+          x="0"
+          y={28 + i * 14}
+          textAnchor="middle"
+          fontFamily="ui-monospace, SFMono-Regular, Menlo, monospace"
+          fontWeight="800"
+          fontSize="12"
+          fill="#1b1b1b"
+        >
+          {word}
+        </text>
+      ))}
+    </g>
+  </CalfSvg>
+);
+
+export const TreasureCard: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const ref = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
   }, []);
   return (
     <TreasureWrap role="dialog" aria-label={SECRET.title}>
-      <TagStage aria-hidden="true">
-        <EarTag>
-          {SECRET.tag.split(" ").map((w) => (
-            <React.Fragment key={w}>
-              {w}
-              <br />
-            </React.Fragment>
-          ))}
-        </EarTag>
+      <TagStage>
+        <CalfWithTag />
       </TagStage>
       <Kicker>{SECRET.kicker}</Kicker>
       <CardTitle>{SECRET.title}</CardTitle>
@@ -751,19 +773,10 @@ export const TreasureCard: React.FC<{ onClose: () => void; closeLabel: string; o
         <PrimaryButton as="a" ref={ref} href={LINKS.contact} target="_blank">
           Get in touch ↗
         </PrimaryButton>
-        <GhostLink href={LINKS.linkedin} target="_blank" rel="noopener noreferrer">
-          LinkedIn
+        <GhostLink as="button" type="button" onClick={onClose}>
+          Keep exploring
         </GhostLink>
-      </CardActions>
-      <CardActions style={{ marginTop: 14, justifyContent: "flex-start" }}>
-        <SmallButton type="button" onClick={onClose}>
-          {closeLabel}
-        </SmallButton>
-        {onDebrief && (
-          <SmallButton type="button" onClick={onDebrief}>
-            Back to debrief
-          </SmallButton>
-        )}
+        <GhostLink href={LINKS.site}>See more →</GhostLink>
       </CardActions>
     </TreasureWrap>
   );
@@ -1330,11 +1343,7 @@ export const RunHud: React.FC<Props> = ({
       )}
 
       {treasureOpen && (
-        <TreasureCard
-          onClose={onCloseTreasure}
-          closeLabel={explore ? "Keep exploring" : "Back to the mission"}
-          onDebrief={explore ? onDebrief : undefined}
-        />
+        <TreasureCard onClose={onCloseTreasure} />
       )}
     </Hud>
   );
@@ -1355,62 +1364,6 @@ const Debrief = styled(Panel)`
   margin-top: 24px;
 `;
 
-const StatGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 6px;
-  overflow: hidden;
-  margin: 16px 0 18px;
-
-  @media (min-width: ${Breakpoints.small}) {
-    grid-template-columns: repeat(4, 1fr);
-  }
-
-  div {
-    background: rgba(10, 16, 18, 0.9);
-    padding: 12px;
-  }
-  b {
-    display: block;
-    font-size: 18px;
-    color: #fff;
-    font-variant-numeric: tabular-nums;
-  }
-  span {
-    font-family: ${mono};
-    font-size: 10.5px;
-    color: ${Colours.TextDim};
-  }
-`;
-
-const DebriefList = styled.ol`
-  margin: 0 0 20px;
-  padding: 0;
-  list-style: none;
-  font-size: 14px;
-
-  li {
-    padding: 7px 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.07);
-    display: flex;
-    gap: 12px;
-  }
-  li span {
-    font-family: ${mono};
-    color: ${OK_COLOUR};
-  }
-  a {
-    color: #fff;
-    text-decoration: none;
-  }
-  a:hover {
-    color: ${Colours.NeonBlue};
-  }
-`;
-
 const DebriefActions = styled.div`
   display: flex;
   flex-wrap: wrap;
@@ -1423,7 +1376,7 @@ const Mystery = styled.div<{ $found: boolean }>`
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  margin: 0 0 18px;
+  margin: 18px 0 0;
   padding: 12px 14px;
   border-radius: 6px;
   border: 1px dashed ${(p) => (p.$found ? "rgba(255, 195, 90, 0.5)" : "rgba(0, 239, 255, 0.45)")};
@@ -1461,34 +1414,24 @@ const Blip = styled.span`
 const controllerName = (id: ControllerId) => CONTROLLERS.find((c) => c.id === id)?.name ?? id;
 
 export const MissionComplete: React.FC<{
-  stations: Station[];
-  stats: { elapsed: number; distance: number; battery: number; controller: ControllerId };
-  smoke: number;
-  onReplay: () => void;
+  stats: { controller: ControllerId };
   onInvestigate: () => void;
   treasureFound: boolean;
-}> = ({ stations, stats, smoke, onReplay, onInvestigate, treasureFound }) => (
+}> = ({ stats, onInvestigate, treasureFound }) => (
   <Debrief role="dialog" aria-label="Mission complete">
     <Kicker>Mission complete · {controllerName(stats.controller)}</Kicker>
-    <h2 style={{ margin: "8px 0 0", fontSize: 26, color: "#fff" }}>That&apos;s the tour.</h2>
-    <StatGrid>
-      <div>
-        <b>{fmtTime(stats.elapsed)}</b>
-        <span>mission time</span>
-      </div>
-      <div>
-        <b>{stats.distance.toFixed(0)} m</b>
-        <span>distance</span>
-      </div>
-      <div>
-        <b>{stats.battery.toFixed(0)}%</b>
-        <span>battery left</span>
-      </div>
-      <div>
-        <b>{smoke}</b>
-        <span>magic smoke events</span>
-      </div>
-    </StatGrid>
+    <h2 style={{ margin: "8px 0 18px", fontSize: 26, color: "#fff" }}>That&apos;s the tour.</h2>
+    <DebriefActions>
+      <PrimaryButton as="a" href={LINKS.site}>
+        See everything →
+      </PrimaryButton>
+      <GhostLink href={LINKS.resume} target="_blank">
+        Résumé
+      </GhostLink>
+      <GhostLink href={LINKS.linkedin} target="_blank" rel="noopener noreferrer">
+        LinkedIn
+      </GhostLink>
+    </DebriefActions>
     <Mystery $found={treasureFound}>
       {treasureFound ? (
         <div>
@@ -1507,28 +1450,6 @@ export const MissionComplete: React.FC<{
         {treasureFound ? "Back out" : "Investigate →"}
       </SmallButton>
     </Mystery>
-    <DebriefList>
-      {stations.map((s) => (
-        <li key={s.slug}>
-          <span>✓</span>
-          <Link href={`/projects/${s.slug}`}>{s.title}</Link>
-        </li>
-      ))}
-    </DebriefList>
-    <DebriefActions>
-      <PrimaryButton as="a" href={LINKS.site}>
-        See everything →
-      </PrimaryButton>
-      <GhostLink href={LINKS.resume} target="_blank">
-        Résumé
-      </GhostLink>
-      <GhostLink href={LINKS.linkedin} target="_blank" rel="noopener noreferrer">
-        LinkedIn
-      </GhostLink>
-      <GhostLink as="button" type="button" onClick={onReplay}>
-        ↻ Try another controller
-      </GhostLink>
-    </DebriefActions>
   </Debrief>
 );
 

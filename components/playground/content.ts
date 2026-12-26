@@ -671,7 +671,7 @@ export const SECRET = {
   kicker: "Easter egg",
   title: "You found Big Griff",
   fact: "I once helped birth a calf. The calf was named Big Griff.",
-  ask: "Mention Big Griff when you get in touch.",
+  ask: "Mention Big Griff when you get in touch so I know you made it here!",
   tag: "BIG GRIFF",
 };
 
@@ -680,12 +680,12 @@ export const DEATH = {
   title: "You died!",
   kraken: {
     text: "The kraken that roams these jagged rocks guards his treasure well.",
-    retry: "Face the Kraken again as the sentient, feeling robot that you are",
+    retry: "Face the Kraken again",
   },
   cthulhu: {
     text: "You tried to leave the map. Great Cthulhu, who waits at the edge of the world, rose from the deep and ate you.",
-    retry: "Try again as the sentient, feeling robot that you are",
+    retry: "Try again",
   },
   revive: "Revive as an invincible ghost",
-  skip: "Cut the crap and show me the static website",
+  skip: "I'm tired of this game, take me to the home page",
 };

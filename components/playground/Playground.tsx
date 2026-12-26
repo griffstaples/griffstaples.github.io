@@ -1,4 +1,10 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import styled, { keyframes } from "styled-components";
 import { Colours } from "styles/Colours";
@@ -96,7 +102,11 @@ const Vignette = styled.div`
   inset: 0;
   pointer-events: none;
   z-index: 1;
-  background: radial-gradient(ellipse at 60% 50%, transparent 40%, rgba(3, 8, 10, 0.65) 100%);
+  background: radial-gradient(
+    ellipse at 60% 50%,
+    transparent 40%,
+    rgba(3, 8, 10, 0.65) 100%
+  );
 `;
 
 // ───────────────────────── Top bar ─────────────────────────
@@ -151,7 +161,12 @@ const Stepper = styled.ol`
 `;
 
 const StepItem = styled.li<{ $state: "done" | "now" | "todo" }>`
-  color: ${(p) => (p.$state === "now" ? Colours.NeonBlue : p.$state === "done" ? OK_COLOUR : Colours.TextDim)};
+  color: ${(p) =>
+    p.$state === "now"
+      ? Colours.NeonBlue
+      : p.$state === "done"
+        ? OK_COLOUR
+        : Colours.TextDim};
 `;
 
 const ExitLink = styled(Link)`
@@ -178,12 +193,22 @@ const LandingWrap = styled.div`
   align-items: flex-end;
   padding: 0 18px 28px;
   pointer-events: none;
-  background: linear-gradient(to top, rgba(4, 10, 12, 0.92) 0%, rgba(4, 10, 12, 0.6) 45%, transparent 75%);
+  background: linear-gradient(
+    to top,
+    rgba(4, 10, 12, 0.92) 0%,
+    rgba(4, 10, 12, 0.6) 45%,
+    transparent 75%
+  );
 
   @media (min-width: ${Breakpoints.medium}) {
     align-items: center;
     padding: 0 6vw;
-    background: linear-gradient(90deg, rgba(4, 10, 12, 0.9) 0%, rgba(4, 10, 12, 0.55) 40%, transparent 70%);
+    background: linear-gradient(
+      90deg,
+      rgba(4, 10, 12, 0.9) 0%,
+      rgba(4, 10, 12, 0.55) 40%,
+      transparent 70%
+    );
   }
 `;
 
@@ -244,7 +269,9 @@ const StraightLink = styled(Link)`
   border: 1px solid rgba(255, 255, 255, 0.35);
   color: #fff;
   text-decoration: none;
-  transition: border-color 0.15s, color 0.15s;
+  transition:
+    border-color 0.15s,
+    color 0.15s;
 
   &:hover {
     border-color: ${Colours.NeonBlue};
@@ -287,11 +314,15 @@ const Specs = styled.div`
   }
 `;
 
-
 // ───────────────────────── Component ─────────────────────────
 
 const DEFAULT_CONFIG: ControllerConfig = { id: "teleop", kp: 2.4, kd: 0.8 };
-const NO_INPUT: TeleopInput = { up: false, down: false, left: false, right: false };
+const NO_INPUT: TeleopInput = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+};
 const BRAKE: TeleopInput = { ...NO_INPUT, brake: true };
 
 const KEYMAP: Record<string, keyof TeleopInput> = {
@@ -306,7 +337,11 @@ const KEYMAP: Record<string, keyof TeleopInput> = {
 };
 
 let logId = 0;
-const line = (text: string, level: LogLine["level"] = "info"): LogLine => ({ id: ++logId, text, level });
+const line = (text: string, level: LogLine["level"] = "info"): LogLine => ({
+  id: ++logId,
+  text,
+  level,
+});
 
 export const Playground: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -318,7 +353,6 @@ export const Playground: React.FC = () => {
   const [connected, setConnected] = useState<Set<string>>(new Set());
   const [buildLog, setBuildLog] = useState<LogLine[]>([]);
   const [runLog, setRunLog] = useState<LogLine[]>([]);
-  const [smoke, setSmoke] = useState(0);
   const [config, setConfig] = useState<ControllerConfig>(DEFAULT_CONFIG);
   const [activeStation, setActiveStation] = useState<number | null>(null);
   const [stats, setStats] = useState<MissionStats | null>(null);
@@ -342,7 +376,11 @@ export const Playground: React.FC = () => {
       .then(({ World: WorldClass }) => {
         if (disposed || !canvasRef.current || !labelRef.current) return;
         try {
-          instance = new WorldClass(canvasRef.current, labelRef.current, STATIONS);
+          instance = new WorldClass(
+            canvasRef.current,
+            labelRef.current,
+            STATIONS,
+          );
           setWorld(instance);
         } catch (err) {
           console.error(err);
@@ -420,8 +458,10 @@ export const Playground: React.FC = () => {
     if (!world) return;
     const update = () => {
       const narrow = isNarrow();
-      if (phase === "landing") world.setFraming(narrow ? 0 : 0.2, narrow ? -0.2 : 0);
-      else if (phase === "build" || phase === "control") world.setFraming(narrow ? 0 : 0.3, narrow ? -0.27 : 0);
+      if (phase === "landing")
+        world.setFraming(narrow ? 0 : 0.2, narrow ? -0.2 : 0);
+      else if (phase === "build" || phase === "control")
+        world.setFraming(narrow ? 0 : 0.3, narrow ? -0.27 : 0);
       else world.setFraming(0, 0);
     };
     update();
@@ -456,7 +496,11 @@ export const Playground: React.FC = () => {
     if (phase !== "run" && phase !== "explore") return;
     const down = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA")
+      )
+        return;
       const key = KEYMAP[e.code];
       if (key && config.id === "teleop") {
         e.preventDefault();
@@ -491,9 +535,11 @@ export const Playground: React.FC = () => {
     setConnected(connectedRef.current);
     setBuildLog([
       line("USV-01 bench session started."),
-      line("Nothing is connected. Start with power: where does the energy come from?", "warn"),
+      line(
+        "Nothing is connected. Start with power: where does the energy come from?",
+        "warn",
+      ),
     ]);
-    setSmoke(0);
     setPhase("build");
   };
 
@@ -512,23 +558,31 @@ export const Playground: React.FC = () => {
     setConnected(next);
     const lines = [line(def.log, "ok")];
     if (next.size === CONNECTIONS.length) {
-      lines.push(line("System check passed. All rails nominal, all links up.", "ok"));
+      lines.push(
+        line("System check passed. All rails nominal, all links up.", "ok"),
+      );
     }
     setBuildLog((l) => [...l.slice(-40), ...lines]);
   }, []);
 
   const handleMistake = useCallback((text: string, isSmoke: boolean) => {
-    if (isSmoke) setSmoke((n) => n + 1);
     setBuildLog((l) => [...l.slice(-40), line(text, isSmoke ? "err" : "warn")]);
   }, []);
 
-  const handleHover = useCallback((id: ComponentId | null) => world?.setHighlight(id), [world]);
+  const handleHover = useCallback(
+    (id: ComponentId | null) => world?.setHighlight(id),
+    [world],
+  );
 
   const autoWire = () => {
     autoTimers.current.forEach((t) => window.clearTimeout(t));
-    const missing = CONNECTIONS.filter((c) => !connectedRef.current.has(connectionKey(c.a, c.b)));
+    const missing = CONNECTIONS.filter(
+      (c) => !connectedRef.current.has(connectionKey(c.a, c.b)),
+    );
     setBuildLog((l) => [...l, line("Auto-wire: the intern is on it…")]);
-    autoTimers.current = missing.map((def, i) => window.setTimeout(() => handleConnect(def), 260 * (i + 1)));
+    autoTimers.current = missing.map((def, i) =>
+      window.setTimeout(() => handleConnect(def), 260 * (i + 1)),
+    );
   };
 
   const resetWiring = () => {
@@ -548,11 +602,6 @@ export const Playground: React.FC = () => {
     setCamMode("chase");
     world.startRun(config);
     setPhase("run");
-  };
-
-  const replay = () => {
-    setStats(null);
-    setPhase("control");
   };
 
   // Post-mission free roam: go find the mystery pinger.
@@ -616,7 +665,9 @@ export const Playground: React.FC = () => {
             <StepItem $state={stepState("run")}>03 Deploy</StepItem>
           </Stepper>
         )}
-        <ExitLink href={LINKS.site}>{phase === "landing" ? "Skip to site →" : "Exit to site →"}</ExitLink>
+        <ExitLink href={LINKS.site}>
+          {phase === "landing" ? "Skip to site →" : "Exit to site →"}
+        </ExitLink>
       </TopBar>
 
       {phase === "landing" && (
@@ -626,14 +677,21 @@ export const Playground: React.FC = () => {
               <Kicker>Generalist roboticist · Vancouver, BC</Kicker>
               <Name>Griffin Staples</Name>
               <Role>
-                I build robots end to end: <em>CAD, power, firmware, autonomy and edge ML</em>,
-                then take them out on the water.
+                I build robots end to end:{" "}
+                <em>CAD, power, firmware, autonomy and edge ML</em>, then take
+                them out on the water.
               </Role>
               <CtaRow>
-                <PlayButton type="button" onClick={startBuild} disabled={!playable}>
-                  ▶ Play the interactive build
+                <PlayButton
+                  type="button"
+                  onClick={startBuild}
+                  disabled={!playable}
+                >
+                  ▶ Play the interactive simulator
                 </PlayButton>
-                <StraightLink href={LINKS.site}>Give it to me straight →</StraightLink>
+                <StraightLink href={LINKS.site}>
+                  See my full profile →
+                </StraightLink>
               </CtaRow>
               <Fineprint>
                 {webglFailed
@@ -673,7 +731,12 @@ export const Playground: React.FC = () => {
       )}
 
       {phase === "control" && (
-        <ControlStep config={config} onChange={setConfig} onBack={() => setPhase("build")} onDeploy={deploy} />
+        <ControlStep
+          config={config}
+          onChange={setConfig}
+          onBack={() => setPhase("build")}
+          onDeploy={deploy}
+        />
       )}
 
       {(phase === "run" || phase === "explore") && world && (
@@ -696,17 +759,12 @@ export const Playground: React.FC = () => {
         />
       )}
 
-      {phase === "lost" && <LostCard cause={lostCause} onRevive={revive} onRetry={retry} />}
+      {phase === "lost" && (
+        <LostCard cause={lostCause} onRevive={revive} onRetry={retry} />
+      )}
 
       {phase === "complete" && stats && (
-        <MissionComplete
-          stations={STATIONS}
-          stats={stats}
-          smoke={smoke}
-          onReplay={replay}
-          onInvestigate={investigate}
-          treasureFound={treasureFound}
-        />
+        <MissionComplete stats={stats} onInvestigate={investigate} treasureFound={treasureFound} />
       )}
     </Stage>
   );
