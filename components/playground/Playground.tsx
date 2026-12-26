@@ -334,7 +334,7 @@ export const Playground: React.FC = () => {
   const [teleop, setTeleop] = useState<TeleopInput>(NO_INPUT);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [treasureFound, setTreasureFound] = useState(false);
-  const [lostCause, setLostCause] = useState<"kraken" | "shark">("kraken");
+  const [lostCause, setLostCause] = useState<"kraken" | "cthulhu">("kraken");
   const autoTimers = useRef<number[]>([]);
   // Which phase the kraken ended, so a ghost revive can pick it back up.
   const phaseRef = useRef<Phase>(phase);

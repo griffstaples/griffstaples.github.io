@@ -23,7 +23,7 @@ import {
   wrapAngle,
 } from "./sim";
 import { Station } from "./content";
-import { HARD, SharkState, createShark, edgeDistance, pullInside, stepShark } from "./shark";
+import { CthulhuState, HARD, createCthulhu, edgeDistance, pullInside, stepCthulhu } from "./cthulhu";
 import {
   COVE,
   ISLET,
@@ -619,110 +619,212 @@ const buildChest = (dot: THREE.Texture) => {
   return { root, lid, led, glow, gold };
 };
 
-// A fin from a 2D outline: drawn with x running back along the body and y
-// up, then stood upright so it lies in the body's vertical plane.
-const finGeometry = (points: Array<[number, number]>, thickness: number) => {
-  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
-  geo.translate(0, 0, -thickness / 2);
-  geo.rotateY(Math.PI / 2); // outline x → -z (backwards)
-  return geo;
-};
+// A giant Cthulhu, about 30 m from the waist to the top of its head. The
+// origin is the middle of the body at the waterline, facing +z; the legs
+// stand on the sea floor out of sight. The arms, face tentacles and wings
+// are all joints that updateCthulhu poses each frame.
+const CTHULHU_TENTACLES = 10;
+// Seconds after the grab that the boat goes into the mouth.
+const CTHULHU_EAT_AT = 1.9;
+const CTHULHU_TENTACLE_SEGMENTS = 8;
+const CTHULHU_SEGMENT = 1.7;
 
-// A great big shark, about 14 m long. The snout is at the origin and the
-// body trails back along -z. The lower jaw hinges open for the lunge.
-const buildShark = () => {
-  const root = new THREE.Group(); // position + heading
-  const pitch = new THREE.Group(); // rises, sinks and tilts about mid-body
-  pitch.position.z = -6;
-  root.add(pitch);
-  const model = new THREE.Group();
-  model.position.z = 6;
-  pitch.add(model);
+const buildCthulhu = (dot: THREE.Texture) => {
+  const root = new THREE.Group(); // position, heading, rise and sink
+  const bob = new THREE.Group(); // heaves with each stride
+  root.add(bob);
+  const lean = new THREE.Group(); // bends forward at the waist
+  bob.add(lean);
 
-  const TOP = new THREE.Color("#3e4d58");
-  const BELLY = new THREE.Color("#d9dfe2");
-  const bodyGeo = new THREE.SphereGeometry(1, 28, 18);
-  const colours: number[] = [];
-  const pos = bodyGeo.attributes.position as THREE.BufferAttribute;
-  const c = new THREE.Color();
-  for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    c.copy(BELLY).lerp(TOP, THREE.MathUtils.smoothstep(y, -0.35, 0.25));
-    colours.push(c.r, c.g, c.b);
-  }
-  bodyGeo.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
-  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
-  const finMat = new THREE.MeshStandardMaterial({ color: TOP, roughness: 0.5, metalness: 0.1 });
-  const body = new THREE.Mesh(bodyGeo, skin);
-  body.scale.set(1.9, 1.8, 6.8);
-  body.position.z = -6.6;
-  model.add(body);
+  const skin = new THREE.MeshStandardMaterial({ color: "#2d4a3b", roughness: 0.55, metalness: 0.05, emissive: "#0c2418", emissiveIntensity: 0.6 });
+  const dark = new THREE.MeshStandardMaterial({ color: "#1a2b22", roughness: 0.7, emissive: "#06120c", emissiveIntensity: 0.6 });
+  const wingMat = new THREE.MeshStandardMaterial({
+    color: "#1c2a24",
+    roughness: 0.8,
+    emissive: "#0a1a12",
+    emissiveIntensity: 0.5,
+    side: THREE.DoubleSide,
+  });
+  const clawMat = new THREE.MeshStandardMaterial({ color: "#c9c2a8", roughness: 0.4 });
+  const glowCol = new THREE.Color("#b6ff3a");
+  const eyeMat = new THREE.MeshBasicMaterial({ color: glowCol, toneMapped: false });
 
-  // Mouth: a dark gullet that shows when the jaw drops, ringed with teeth.
-  const gullet = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 16, 10),
-    new THREE.MeshStandardMaterial({ color: "#3a0508", emissive: "#250203", roughness: 0.9 })
-  );
-  gullet.scale.set(1.35, 0.8, 2.4);
-  gullet.position.set(0, -0.9, -2.8);
-  model.add(gullet);
-  const toothMat = new THREE.MeshStandardMaterial({ color: "#f4f1e8", roughness: 0.4 });
-  const toothGeo = new THREE.ConeGeometry(0.09, 0.42, 6);
-  const TEETH = 13;
-  for (let i = 0; i < TEETH; i++) {
-    const u = (i / (TEETH - 1)) * 2 - 1;
-    const tooth = new THREE.Mesh(toothGeo, toothMat);
-    tooth.position.set(1.25 * u * (1 - 0.15 * u * u), -1.1, -0.8 - 2.2 * u * u);
-    tooth.rotation.x = Math.PI; // pointing down
-    model.add(tooth);
-  }
-
-  // The lower jaw hinges at the back of the mouth.
-  const jaw = new THREE.Group();
-  jaw.position.set(0, -0.85, -4.2);
-  model.add(jaw);
-  const jawMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshStandardMaterial({ color: BELLY, roughness: 0.5 }));
-  jawMesh.scale.set(1.55, 0.5, 2.8);
-  jawMesh.position.set(0, -0.15, 0.8);
-  jaw.add(jawMesh);
-  for (let i = 0; i < TEETH - 2; i++) {
-    const u = (i / (TEETH - 3)) * 2 - 1;
-    const tooth = new THREE.Mesh(toothGeo, toothMat);
-    tooth.position.set(1.15 * u * (1 - 0.15 * u * u), 0.3, 3.2 - 2.1 * u * u);
-    jaw.add(tooth);
-  }
-
-  const eyeMat = new THREE.MeshStandardMaterial({ color: "#050708", roughness: 0.2, metalness: 0.4 });
+  // Legs, mostly under the water.
   for (const side of [1, -1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), eyeMat);
-    eye.position.set(1.22 * side, 0.3, -1.9);
-    model.add(eye);
-    // Pectoral fins, swept back and down.
-    const pec = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 1.3), finMat);
-    pec.position.set(2.2 * side, -0.9, -4.6);
-    pec.rotation.set(0, side * 0.45, side * -0.45);
-    model.add(pec);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 1.8, 26, 10), skin);
+    leg.position.set(3.4 * side, -14, 0);
+    bob.add(leg);
   }
 
-  const dorsal = new THREE.Mesh(finGeometry([[0, 0], [2.6, 0], [2.3, 3.3]], 0.26), finMat);
-  dorsal.position.set(0, 1.45, -4.4);
-  model.add(dorsal);
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 16), skin);
+  torso.scale.set(7.5, 10, 5.5);
+  torso.position.set(0, 6, -0.5);
+  lean.add(torso);
+  // Scaly ridges down the belly.
+  for (let i = 0; i < 6; i++) {
+    const ridge = new THREE.Mesh(new THREE.TorusGeometry(4.6 - Math.abs(i - 2) * 0.5, 0.35, 6, 16, Math.PI), dark);
+    ridge.position.set(0, 1 + i * 2.2, 3.4 + Math.sin((i / 5) * Math.PI) * 1.2);
+    ridge.rotation.set(0, 0, Math.PI);
+    ridge.scale.set(1, 0.35, 1);
+    lean.add(ridge);
+  }
 
-  // The tail sweeps side to side from the end of the body.
-  const tail = new THREE.Group();
-  tail.position.z = -12.6;
-  model.add(tail);
-  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.35, 2.2, 12), finMat);
-  stalk.rotation.x = Math.PI / 2;
-  stalk.position.z = -0.6;
-  tail.add(stalk);
-  const fluke = new THREE.Mesh(finGeometry([[0, 0.3], [1.0, 0], [2.7, 3.4], [1.1, 0.2], [2.0, -2.2], [0.4, -0.3]], 0.22), finMat);
-  fluke.position.z = -1.4;
-  tail.add(fluke);
+  // The head: a great octopus dome swept up and back, with burning eyes and
+  // a beard of tentacles hiding the mouth.
+  const head = new THREE.Group();
+  head.position.set(0, 16.5, 1.2);
+  lean.add(head);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), skin);
+  dome.scale.set(5.6, 8.5, 6.2);
+  dome.position.set(0, 5.2, -2.6);
+  dome.rotation.x = -0.55;
+  head.add(dome);
+  const brow = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 10), dark);
+  brow.scale.set(5.2, 1.4, 2.2);
+  brow.position.set(0, 4.4, 2.4);
+  head.add(brow);
+  const face = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), skin);
+  face.scale.set(4.6, 4.2, 3.6);
+  face.position.set(0, 2, 1.4);
+  head.add(face);
+  const eyeGlows: THREE.Sprite[] = [];
+  for (const side of [1, -1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 8), eyeMat);
+    eye.scale.set(1.3, 0.75, 0.6);
+    eye.position.set(2.3 * side, 3.4, 4.5);
+    eye.rotation.z = side * -0.25;
+    head.add(eye);
+    const glow = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.9, fog: false })
+    );
+    glow.scale.setScalar(7);
+    glow.position.set(2.3 * side, 3.4, 5);
+    head.add(glow);
+    eyeGlows.push(glow);
+  }
+  // The mouth, a glowing pit behind the tentacles.
+  const mouth = new THREE.Group();
+  mouth.position.set(0, 0.6, 4.2);
+  head.add(mouth);
+  const gullet = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 14, 10),
+    new THREE.MeshBasicMaterial({ color: "#0d1a05" })
+  );
+  gullet.scale.set(2.4, 1.6, 0.8);
+  mouth.add(gullet);
+  const mouthGlow = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map: dot, color: glowCol, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false })
+  );
+  mouthGlow.scale.setScalar(9);
+  mouthGlow.position.z = 0.8;
+  mouth.add(mouthGlow);
+
+  const segGeos = Array.from({ length: CTHULHU_TENTACLE_SEGMENTS }, (_, j) => {
+    const r0 = 0.75 * (1 - j / CTHULHU_TENTACLE_SEGMENTS) + 0.08;
+    const r1 = 0.75 * (1 - (j + 1) / CTHULHU_TENTACLE_SEGMENTS) + 0.08;
+    const geo = new THREE.CylinderGeometry(r1, r0, CTHULHU_SEGMENT * 1.08, 8);
+    geo.translate(0, -CTHULHU_SEGMENT / 2, 0); // hangs down from the joint
+    return geo;
+  });
+  const tentacles: Array<{ base: THREE.Group; joints: THREE.Group[]; phase: number; side: number }> = [];
+  for (let i = 0; i < CTHULHU_TENTACLES; i++) {
+    const u = (i / (CTHULHU_TENTACLES - 1)) * 2 - 1; // -1..1 across the face
+    const base = new THREE.Group();
+    base.position.set(u * 3.4, 0.2 - (1 - u * u) * 0.8, 3.6 + (1 - u * u) * 1.4);
+    base.rotation.y = u * 0.5;
+    head.add(base);
+    const joints: THREE.Group[] = [];
+    let parent: THREE.Object3D = base;
+    const length = 1 - Math.abs(u) * 0.3;
+    for (let j = 0; j < CTHULHU_TENTACLE_SEGMENTS; j++) {
+      const joint = new THREE.Group();
+      if (j > 0) joint.position.y = -CTHULHU_SEGMENT * length;
+      const seg = new THREE.Mesh(segGeos[j], j % 2 ? skin : dark);
+      seg.scale.y = length;
+      joint.add(seg);
+      parent.add(joint);
+      joints.push(joint);
+      parent = joint;
+    }
+    tentacles.push({ base, joints, phase: i * 1.3, side: u });
+  }
+
+  // Arms: shoulder → elbow → clawed hand. Rest pose hangs straight down.
+  const ARM = 11;
+  const arms = [1, -1].map((side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(7.6 * side, 12.5, 0);
+    lean.add(shoulder);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.5, ARM, 10), skin);
+    upper.position.y = -ARM / 2;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -ARM;
+    shoulder.add(elbow);
+    elbow.add(new THREE.Mesh(new THREE.SphereGeometry(1.6, 10, 8), skin));
+    const fore = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.1, ARM, 10), skin);
+    fore.position.y = -ARM / 2;
+    elbow.add(fore);
+    const hand = new THREE.Group();
+    hand.position.y = -ARM - 0.6;
+    elbow.add(hand);
+    const palm = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), skin);
+    palm.scale.set(2.2, 1.6, 1.4);
+    hand.add(palm);
+    const fingers: THREE.Group[] = [];
+    for (let f = 0; f < 4; f++) {
+      const finger = new THREE.Group();
+      finger.position.set((f - 1.5) * 1.1, -1.2, f === 0 || f === 3 ? 0.2 : 0.6);
+      finger.rotation.z = (f - 1.5) * 0.12;
+      hand.add(finger);
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 3.2, 6), skin);
+      bone.position.y = -1.6;
+      finger.add(bone);
+      const claw = new THREE.Mesh(new THREE.ConeGeometry(0.4, 2, 6), clawMat);
+      claw.position.y = -4.1;
+      claw.rotation.x = Math.PI;
+      finger.add(claw);
+      fingers.push(finger);
+    }
+    // Where a caught boat sits in the hand.
+    const grip = new THREE.Object3D();
+    grip.position.set(0, -2.6, 1.6);
+    hand.add(grip);
+    return { shoulder, elbow, hand, fingers, grip, side };
+  });
+
+  // Wings: ragged bat membranes folded behind the shoulders.
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo(0, 0);
+  wingShape.lineTo(2, 7);
+  wingShape.lineTo(8, 13);
+  wingShape.lineTo(17, 15);
+  wingShape.quadraticCurveTo(15, 10, 17, 6);
+  wingShape.quadraticCurveTo(13, 5, 13.5, 1);
+  wingShape.quadraticCurveTo(10, 1, 9.5, -3);
+  wingShape.quadraticCurveTo(6, -1.5, 4, -5);
+  wingShape.lineTo(0, 0);
+  const wingGeo = new THREE.ShapeGeometry(wingShape, 8);
+  const wings = [1, -1].map((side) => {
+    const pivot = new THREE.Group();
+    pivot.position.set(2.8 * side, 13.5, -4.2);
+    lean.add(pivot);
+    const membrane = new THREE.Mesh(wingGeo, wingMat);
+    membrane.scale.x = side;
+    pivot.add(membrane);
+    // Finger bones along the leading edges.
+    for (const [x, y] of [[17, 15], [17, 6], [13.5, 1], [9.5, -3]]) {
+      const len = Math.hypot(x, y);
+      const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.35, len, 5), dark);
+      bone.position.set((x / 2) * side, y / 2, 0.05);
+      bone.rotation.z = Math.atan2(y, x * side) - Math.PI / 2;
+      pivot.add(bone);
+    }
+    return { pivot, side };
+  });
 
   root.visible = false;
-  return { root, pitch, jaw, tail };
+  return { root, bob, lean, head, mouth, mouthGlow, eyeMat, eyeGlows, tentacles, arms, wings };
 };
 
 const TENTACLES = 6;
@@ -898,14 +1000,24 @@ export class World {
   private dead = false;
   private deathAge = 0;
   private sink = 0;
-  private deathCause: "kraken" | "shark" = "kraken";
-  // The giant shark that guards the edge of the map.
-  private shark: SharkState = createShark();
-  private sharkVis = buildShark();
-  private sharkY = -6;
-  private sharkPitch = 0;
-  private sharkJaw = 0;
-  private sharkSpray = 0;
+  private deathCause: "kraken" | "cthulhu" = "kraken";
+  // The giant Cthulhu that guards the edge of the map.
+  private cthulhu: CthulhuState = createCthulhu();
+  private cthulhuVis = buildCthulhu(this.dot);
+  private cthulhuRise = -45; // root height: 0 is waist-deep, -45 out of sight
+  private cthulhuLean = 0;
+  private cthulhuReach = 0; // 0 arms swinging, 1 reaching for the boat
+  private cthulhuLift = 0; // 0 claw down at the water, 1 up at the mouth
+  private cthulhuSplay = 0; // face tentacles parted
+  private cthulhuSpray = 0;
+  private cthulhuFocus = 0; // how much the chase cam looks up at it
+  private cthulhuHand = new THREE.Vector3();
+  private cthulhuMouth = new THREE.Vector3();
+  private cthulhuHead = new THREE.Vector3();
+  // While eaten: the boat sits in the claw, then shrinks into the mouth.
+  private carried = false;
+  private carryY = 0;
+  private boatScale = 1;
   private warnedEdge = false;
   // Revived as a ghost: see-through, and the kraken can't hurt it.
   private ghost = false;
@@ -1016,7 +1128,7 @@ export class World {
     this.scene.add(field.rocks, field.foam);
     this.scene.add(this.chest.root);
     this.scene.add(this.krakenVis.root);
-    this.scene.add(this.sharkVis.root);
+    this.scene.add(this.cthulhuVis.root);
 
     // Wake trail
     this.trailPositions = new Float32Array(600 * 3);
@@ -1244,7 +1356,9 @@ export class World {
     this.sink = 0;
     if (this.ghost) this.setGhostLook(false);
     this.ghost = false;
-    this.shark = createShark();
+    this.cthulhu = createCthulhu();
+    this.carried = false;
+    this.boatScale = 1;
     this.warnedEdge = false;
   }
 
@@ -1268,13 +1382,15 @@ export class World {
     this.setGhostLook(true);
     const s = this.state;
     s.u = s.v = s.r = s.tl = s.tr = 0;
-    if (this.deathCause === "shark") {
+    if (this.deathCause === "cthulhu") {
       // Spat back out inside the survey area, facing the middle.
       const p = pullInside(s.x, s.z);
       s.x = p.x;
       s.z = p.z;
       s.psi = Math.atan2(12 - s.x, 45 - s.z);
-      this.shark = createShark();
+      this.cthulhu = createCthulhu();
+      this.carried = false;
+      this.boatScale = 1;
     }
     this.kraken.mode = "dive";
     this.kraken.timer = 4;
@@ -1372,9 +1488,9 @@ export class World {
       pingChirp: this.phase === "explore",
       ghost: this.ghost,
       edge: edgeDistance(this.state.x, this.state.z),
-      shark:
-        this.shark.mode === "hunt" || this.shark.mode === "lunge"
-          ? { x: this.shark.x, z: this.shark.z, dist: Math.hypot(this.shark.x - this.state.x, this.shark.z - this.state.z) }
+      cthulhu:
+        this.cthulhu.mode === "wade" || this.cthulhu.mode === "grab"
+          ? { x: this.cthulhu.x, z: this.cthulhu.z, dist: Math.hypot(this.cthulhu.x - this.state.x, this.cthulhu.z - this.state.z) }
           : null,
       // During the mission the mystery pinger is a faint second chirp.
       secretPing:
@@ -1725,7 +1841,7 @@ export class World {
     stepBoat(this.state, cmd, dt, this.simTime);
     this.simTime += dt;
 
-    // The hard wall. The shark should get the boat long before this.
+    // The hard wall. Cthulhu should get the boat long before this.
     this.state.x = clamp(this.state.x, HARD.xMin, HARD.xMax);
     this.state.z = clamp(this.state.z, HARD.zMin, HARD.zMax);
 
@@ -1829,7 +1945,7 @@ export class World {
     }
   }
 
-  // The edge of the map and the shark that guards it.
+  // The edge of the map and the Cthulhu that guards it.
   private stepEdge(dt: number) {
     const s = this.state;
     const edge = edgeDistance(s.x, s.z);
@@ -1838,22 +1954,25 @@ export class World {
       this.warnedEdge = true;
       this.emit({ type: "log", text: "Nav: approaching the edge of the survey area.", level: "warn" });
     }
-    const before = this.shark.mode;
-    const event = stepShark(this.shark, s, dt);
+    const before = this.cthulhu.mode;
+    const event = stepCthulhu(this.cthulhu, s, dt);
     if (event === "spawn") {
-      this.emit({ type: "log", text: "Sonar: something HUGE, closing fast!", level: "warn" });
+      this.cthulhuRise = -45;
+      this.splash(this.cthulhu.x, this.cthulhu.z, 90, 5);
+      this.shake = Math.max(this.shake, 0.4);
+      this.emit({ type: "log", text: "Sonar: something HUGE is rising from the deep!", level: "warn" });
     } else if (event === "left") {
-      this.emit({ type: "log", text: "Sonar: it's turning away. That was close." });
+      this.emit({ type: "log", text: "Sonar: it's sinking back down. That was close." });
     } else if (event === "caught") {
-      this.kill("shark");
+      this.kill("cthulhu");
     }
-    if (before === "hunt" && this.shark.mode === "lunge") {
-      this.splash(this.shark.x, this.shark.z, 60, 3);
+    if (before === "wade" && this.cthulhu.mode === "grab") {
       this.shake = Math.max(this.shake, 0.5);
+      this.emit({ type: "log", text: "Ph'nglui mglw'nafh Cthulhu R'lyeh wgah'nagl fhtagn.", level: "warn" });
     }
   }
 
-  private kill(cause: "kraken" | "shark" = "kraken") {
+  private kill(cause: "kraken" | "cthulhu" = "kraken") {
     const s = this.state;
     this.dead = true;
     this.deathCause = cause;
@@ -1864,7 +1983,7 @@ export class World {
     this.splash(s.x, s.z, 90, 3.5);
     this.emit({
       type: "log",
-      text: cause === "shark" ? "⚠ Swallowed whole. USV-01 is gone." : "⚠ Hull breach. USV-01 is going down.",
+      text: cause === "cthulhu" ? "⚠ Seized by Cthulhu. USV-01 is being eaten." : "⚠ Hull breach. USV-01 is going down.",
       level: "warn",
     });
   }
@@ -1873,13 +1992,33 @@ export class World {
   private stepDeath(dt: number) {
     const before = this.deathAge;
     this.deathAge += dt;
-    if (this.deathCause === "shark") {
-      // Into the mouth and gone; the shark carries on and dives.
-      if (this.shark.mode !== "idle") stepShark(this.shark, this.state, dt);
-      const pull = 1 - Math.exp(-dt * 10);
-      this.state.x += (this.shark.x - this.state.x) * pull;
-      this.state.z += (this.shark.z - this.state.z) * pull;
-      this.sink = Math.min(4, Math.max(0, this.deathAge - 0.2) * 3);
+    if (this.deathCause === "cthulhu") {
+      // Plucked off the water, raised to the face and eaten. The claw and
+      // mouth positions come from the last frame's pose.
+      if (this.cthulhu.mode !== "idle") stepCthulhu(this.cthulhu, this.state, dt);
+      const s = this.state;
+      const eat = THREE.MathUtils.smoothstep(this.deathAge, CTHULHU_EAT_AT, CTHULHU_EAT_AT + 0.5);
+      if (eat < 1) {
+        this.carried = true;
+        const target = this.tmpA.copy(this.cthulhuHand).lerp(this.cthulhuMouth, eat);
+        const pull = this.deathAge < 0.5 ? 1 - Math.exp(-dt * 8) : 1;
+        s.x += (target.x - s.x) * pull;
+        s.z += (target.z - s.z) * pull;
+        this.carryY += (target.y - this.carryY) * pull;
+        this.boatScale = 1 - eat;
+        s.r += (1.5 - s.r) * (1 - Math.exp(-dt * 2));
+        s.psi = wrapAngle(s.psi + s.r * dt);
+      } else {
+        // Gone. Leave the (hidden) boat at its feet so the camera orbits there.
+        this.carried = false;
+        this.boatScale = 0;
+        s.x = this.cthulhu.x;
+        s.z = this.cthulhu.z;
+      }
+      if (before < CTHULHU_EAT_AT + 0.5 && this.deathAge >= CTHULHU_EAT_AT + 0.5) {
+        this.shake = Math.max(this.shake, 0.6);
+        this.emit({ type: "log", text: "⚠ Crunch. Signal lost.", level: "warn" });
+      }
     } else {
       const k = this.kraken;
       const pull = 1 - Math.exp(-dt * 1.6);
@@ -1889,7 +2028,7 @@ export class World {
       this.state.psi = wrapAngle(this.state.psi + this.state.r * dt);
       this.sink = Math.min(3, Math.max(0, this.deathAge - 0.4) * 1.6);
     }
-    const reportAt = this.deathCause === "shark" ? 2.4 : 2;
+    const reportAt = this.deathCause === "cthulhu" ? CTHULHU_EAT_AT + 1.4 : 2;
     if (before < reportAt && this.deathAge >= reportAt) this.emit({ type: "destroyed", cause: this.deathCause });
   }
 
@@ -1925,6 +2064,10 @@ export class World {
     // Heave rides the waves with a little lag and lifts as the hull gets
     // up to speed.
     root.position.set(x, this.heave.step(waveHeight(x, z, t) * 0.8 + 0.02 + speed * 0.035, dt) - this.sink, z);
+    if (this.carried) root.position.y = this.carryY;
+    else this.carryY = root.position.y;
+    root.scale.setScalar(Math.max(this.boatScale, 1e-3));
+    root.visible = this.boatScale > 0.01;
     const idleSway = this.phase === "run" || this.phase === "explore" ? 0 : Math.sin(t * 0.35) * 0.06;
     root.rotation.y = psi + idleSway;
 
@@ -2043,9 +2186,11 @@ export class World {
     if (this.phase === "landing" || this.phase === "complete" || this.phase === "lost") {
       this.orbitAngle += dt * orbitSpeed;
       const wide = this.phase !== "landing";
-      const radius = this.phase === "lost" ? 13 : wide ? 9 : 5.4;
-      desiredPos.set(boatPos.x + Math.sin(this.orbitAngle) * radius, 1.7 + (wide ? 2.5 : 0), boatPos.z + Math.cos(this.orbitAngle) * radius);
-      desiredLook.set(boatPos.x, 0.3, boatPos.z);
+      // Eaten by Cthulhu: stand well back so it fills the frame as it sinks.
+      const giant = this.phase === "lost" && this.deathCause === "cthulhu";
+      const radius = giant ? 60 : this.phase === "lost" ? 13 : wide ? 9 : 5.4;
+      desiredPos.set(boatPos.x + Math.sin(this.orbitAngle) * radius, giant ? 12 : 1.7 + (wide ? 2.5 : 0), boatPos.z + Math.cos(this.orbitAngle) * radius);
+      desiredLook.set(boatPos.x, giant ? 12 : 0.3, boatPos.z);
       stiffness = 1.5;
     } else if (this.phase === "build" || this.phase === "control") {
       this.orbitAngle += dt * orbitSpeed * 1.2;
@@ -2053,6 +2198,19 @@ export class World {
       const dist = 3.4 * (this.camera.aspect < 0.9 ? 1.75 : 1);
       desiredPos.set(boatPos.x + Math.sin(this.orbitAngle) * dist, 2.1 * (dist / 3.4), boatPos.z + Math.cos(this.orbitAngle) * dist);
       desiredLook.set(boatPos.x, 0.15, boatPos.z);
+    } else if (this.dead && this.deathCause === "cthulhu") {
+      // Being eaten: stand off from Cthulhu, on the side the camera is
+      // already on, and watch the claw carry the boat up to its face.
+      const c = this.cthulhu;
+      let dx = this.camPos.x - c.x;
+      let dz = this.camPos.z - c.z;
+      const len = Math.hypot(dx, dz) || 1;
+      dx /= len;
+      dz /= len;
+      desiredPos.set(c.x + dx * 52, 10, c.z + dz * 52);
+      desiredLook.copy(this.cthulhuHead).lerp(this.boat.root.position, 0.4);
+      stiffness = 1.8;
+      fov = 58;
     } else if (this.camMode === "overview") {
       desiredPos.set(this.state.x - 6, 46, this.state.z - 30);
       desiredLook.set(this.state.x, 0, this.state.z + 4);
@@ -2063,10 +2221,14 @@ export class World {
       const fx = Math.sin(this.state.psi);
       const fz = Math.cos(this.state.psi);
       const back = 7.5 + speed * 2;
-      desiredPos.set(boatPos.x - fx * back, 3.4 + speed * 0.5, boatPos.z - fz * back);
+      // With Cthulhu close, back off and look up at it.
+      const w = this.cthulhuFocus;
+      const ground = this.carried ? Math.min(this.carryY, 6) : 0;
+      desiredPos.set(boatPos.x - fx * (back + w * 14), ground + 3.4 + speed * 0.5 + w * 4, boatPos.z - fz * (back + w * 14));
       desiredLook.set(boatPos.x + fx * 4, 0.4, boatPos.z + fz * 4);
+      if (w > 0) desiredLook.lerp(this.cthulhuHead, w * 0.75);
       stiffness = 3.4;
-      fov = 50 + speed * 10;
+      fov = 50 + speed * 10 + w * 14;
     }
     this.fov += (fov - this.fov) * (1 - Math.exp(-dt * 2));
     if (Math.abs(this.camera.fov - this.fov) > 0.02) {
@@ -2129,66 +2291,143 @@ export class World {
     });
   }
 
-  private updateShark(t: number, dt: number) {
-    const sh = this.shark;
-    const v = this.sharkVis;
-    if (sh.mode === "idle") {
+  private updateCthulhu(t: number, dt: number) {
+    const c = this.cthulhu;
+    const v = this.cthulhuVis;
+    if (c.mode === "idle") {
       v.root.visible = false;
-      this.sharkY = -6;
+      this.cthulhuRise = -45;
+      this.cthulhuFocus += (0 - this.cthulhuFocus) * (1 - Math.exp(-dt * 2));
       return;
     }
     v.root.visible = true;
-    v.root.position.set(sh.x, 0, sh.z);
-    v.root.rotation.y = sh.psi;
 
-    // Hunting it's a fin slicing the water; lunging it bursts out, nose up
-    // and jaws wide; then it snaps shut and arcs back under.
-    let y = -2.3;
-    let pitch = 0;
-    let jaw = 0;
-    let rate = 3;
-    if (sh.mode === "lunge") {
-      y = 0.5;
-      pitch = -0.42;
-      jaw = 0.85;
-      rate = 7;
-    } else if (sh.mode === "swallow") {
-      const early = sh.t < 0.5;
-      jaw = sh.t < 0.3 ? 0.85 * (1 - sh.t / 0.3) : 0;
-      y = early ? 0.5 : -9;
-      pitch = early ? -0.2 : 0.6;
-      rate = early ? 7 : 1.6;
-      if (sh.t - dt < 0.6 && sh.t >= 0.6) this.splash(sh.x, sh.z, 50, 2.5);
-    } else if (sh.mode === "leave") {
-      y = -7;
-      pitch = 0.25;
-      rate = 1.2;
+    // Wading it heaves up out of the sea and strides in, arms swinging;
+    // grabbing it leans right over with a claw outstretched; eating it lifts
+    // the boat to its face, the tentacles part, and then it sinks away.
+    let rise = 0;
+    let riseRate = 1.3;
+    let lean = 0.1;
+    let reach = 0;
+    let lift = 0;
+    let splay = 0;
+    if (c.mode === "grab") {
+      lean = 0.38;
+      reach = 1;
+      splay = 0.4;
+    } else if (c.mode === "consume") {
+      const eaten = c.t > CTHULHU_EAT_AT + 0.6;
+      lean = c.t < 0.4 ? 0.38 : 0.12;
+      reach = 1;
+      lift = c.t > 0.25 ? 1 : 0;
+      splay = c.t > 0.8 && !eaten ? 1 : 0;
+      if (c.t > CTHULHU_EAT_AT + 2.2) {
+        rise = -60;
+        riseRate = 0.35;
+        lift = 0;
+        reach = 0;
+      }
+    } else if (c.mode === "leave") {
+      rise = -60;
+      riseRate = 0.5;
+      lean = 0;
     }
-    const k = 1 - Math.exp(-dt * rate);
-    this.sharkY += (y - this.sharkY) * k;
-    this.sharkPitch += (pitch - this.sharkPitch) * k;
-    this.sharkJaw += (jaw - this.sharkJaw) * (1 - Math.exp(-dt * 12));
-    v.pitch.position.y = this.sharkY + waveHeight(sh.x, sh.z, t) * 0.5;
-    v.pitch.rotation.x = this.sharkPitch;
-    v.pitch.rotation.z = Math.sin(t * 2.6) * 0.05;
-    v.jaw.rotation.x = this.sharkJaw;
-    v.tail.rotation.y = Math.sin(t * (5 + sh.speed * 0.25)) * 0.4;
+    const k = (rate: number) => 1 - Math.exp(-dt * rate);
+    this.cthulhuRise += (rise - this.cthulhuRise) * k(riseRate);
+    this.cthulhuLean += (lean - this.cthulhuLean) * k(3);
+    this.cthulhuReach += (reach - this.cthulhuReach) * k(5);
+    this.cthulhuLift += (lift - this.cthulhuLift) * k(2.6);
+    this.cthulhuSplay += (splay - this.cthulhuSplay) * k(4);
 
-    // Spray peeling off the fin as it charges.
-    if (sh.mode === "hunt") {
-      this.sharkSpray += 70 * dt;
-      const fx = Math.sin(sh.psi);
-      const fz = Math.cos(sh.psi);
-      while (this.sharkSpray >= 1) {
-        this.sharkSpray -= 1;
-        const back = 4.6 + Math.random() * 2;
-        const side = (Math.random() - 0.5) * 0.6;
-        const px = sh.x - fx * back + fz * side;
-        const pz = sh.z - fz * back - fx * side;
-        const out = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 1.5);
-        this.spawnFroth(px, waveHeight(px, pz, t) + 0.05, pz, fz * out - fx * 2, 0.5 + Math.random() * 1.2, -fx * out - fz * 2, 0.6 + Math.random() * 0.5);
+    const stride = t * (1.2 + c.speed * 0.05);
+    const moving = clamp(c.speed / 10, 0, 1);
+    v.root.position.set(c.x, this.cthulhuRise + waveHeight(c.x, c.z, t) * 0.3, c.z);
+    v.root.rotation.y = c.psi;
+    v.bob.position.y = Math.abs(Math.sin(stride)) * 1.2 * moving;
+    v.bob.rotation.z = Math.sin(stride) * 0.05 * moving + Math.sin(t * 0.7) * 0.02;
+    v.lean.rotation.x = this.cthulhuLean;
+    v.head.rotation.x = -this.cthulhuLean * 0.5 + Math.sin(t * 0.9) * 0.04;
+    v.head.rotation.y = Math.sin(t * 0.5) * 0.06;
+
+    // Arms. The right one (side 1) does the grabbing.
+    const reachK = this.cthulhuReach;
+    const liftK = this.cthulhuLift;
+    for (const arm of v.arms) {
+      const swing = Math.sin(stride + (arm.side > 0 ? 0 : Math.PI)) * 0.35 * moving;
+      const grabber = arm.side > 0;
+      const restS = -0.45 + swing;
+      const restE = -0.8;
+      const reachS = grabber ? -1.15 : -0.7;
+      const reachE = grabber ? -0.35 : -1.1;
+      const liftS = grabber ? -2.0 : -0.7;
+      const liftE = grabber ? -1.95 : -1.1;
+      let sx = THREE.MathUtils.lerp(restS, reachS, reachK);
+      let ex = THREE.MathUtils.lerp(restE, reachE, reachK);
+      if (grabber) {
+        sx = THREE.MathUtils.lerp(sx, liftS, liftK);
+        ex = THREE.MathUtils.lerp(ex, liftE, liftK);
+      }
+      arm.shoulder.rotation.set(sx, 0, arm.side * (0.12 + 0.1 * reachK) * (grabber ? 1 - liftK * 0.9 : 1));
+      arm.elbow.rotation.x = ex;
+      arm.hand.rotation.x = grabber ? -0.3 * reachK + 0.5 * liftK : 0;
+      // Claws flex while reaching and clench shut on the boat.
+      const clench = grabber && c.mode === "consume" ? 1 : 0;
+      arm.fingers.forEach((f, i) => {
+        f.rotation.x = 0.25 + Math.sin(t * 3 + i) * 0.08 * (1 - clench) + clench * 0.9;
+      });
+    }
+
+    // Face tentacles writhe, and peel apart from the mouth to feed.
+    const splayK = this.cthulhuSplay;
+    for (const tn of v.tentacles) {
+      const out = splayK * (0.9 + Math.abs(tn.side) * 0.4);
+      tn.base.rotation.x = -0.25 - out * 1.1;
+      tn.base.rotation.z = tn.side * out * 0.9;
+      tn.joints.forEach((j, n) => {
+        if (n === 0) return;
+        j.rotation.x = Math.sin(t * 2.2 - n * 0.7 + tn.phase) * 0.22 - out * 0.15 + 0.06;
+        j.rotation.z = Math.cos(t * 1.7 - n * 0.6 + tn.phase) * 0.12;
+      });
+    }
+
+    // Wings half-folded, flexing; they flare wide for the grab.
+    const flare = Math.max(reachK, splayK);
+    for (const w of v.wings) {
+      w.pivot.rotation.y = w.side * (0.9 - flare * 0.65 + Math.sin(t * 1.6) * 0.06);
+      w.pivot.rotation.z = w.side * (0.15 + flare * 0.25);
+    }
+
+    // Eyes burn brighter as it closes in; the mouth glows when it opens.
+    const pulse = 0.75 + 0.25 * Math.sin(t * 4);
+    v.eyeGlows.forEach((g) => {
+      g.material.opacity = pulse * (c.mode === "leave" ? 0.5 : 1);
+      g.scale.setScalar(6 + reachK * 3);
+    });
+    v.mouthGlow.material.opacity = splayK * pulse;
+
+    // Where the claw and mouth are, for carrying and eating the boat.
+    v.root.updateMatrixWorld();
+    v.arms[0].grip.getWorldPosition(this.cthulhuHand);
+    v.mouth.getWorldPosition(this.cthulhuMouth);
+    v.head.getWorldPosition(this.cthulhuHead);
+
+    // White water churning round its waist as it wades.
+    if (this.cthulhuRise > -20 && c.mode !== "leave") {
+      this.cthulhuSpray += (30 + c.speed * 4) * dt;
+      while (this.cthulhuSpray >= 1) {
+        this.cthulhuSpray -= 1;
+        const a = Math.random() * Math.PI * 2;
+        const r = 7 + Math.random() * 2;
+        const px = c.x + Math.sin(a) * r;
+        const pz = c.z + Math.cos(a) * r;
+        this.spawnFroth(px, waveHeight(px, pz, t) + 0.1, pz, Math.sin(a) * 3, 1.5 + Math.random() * 3, Math.cos(a) * 3, 0.8 + Math.random() * 0.8);
       }
     }
+
+    // The chase cam tilts up to take it in while it's close.
+    const d = Math.hypot(c.x - this.state.x, c.z - this.state.z);
+    const focus = c.mode === "leave" || this.cthulhuRise < -30 ? 0 : clamp(1.4 - d / 90, 0, 1);
+    this.cthulhuFocus += (focus - this.cthulhuFocus) * k(2);
   }
 
   private updateSecret(t: number, dt: number) {
@@ -2318,7 +2557,7 @@ export class World {
     this.updateCables(dt);
     this.updateBuoys(t);
     this.updateSecret(t, dt);
-    this.updateShark(t, dt);
+    this.updateCthulhu(t, dt);
     this.updateCamera(dt);
     this.updateDetections();
 

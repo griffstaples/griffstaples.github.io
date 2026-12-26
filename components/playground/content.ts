@@ -675,15 +675,15 @@ export const SECRET = {
   tag: "BIG GRIFF",
 };
 
-// Shown when the kraken (or the shark at the edge of the map) gets you.
+// Shown when the kraken (or Cthulhu at the edge of the map) gets you.
 export const DEATH = {
   title: "You died!",
   kraken: {
     text: "The kraken that roams these jagged rocks guards his treasure well.",
     retry: "Face the Kraken again as the sentient, feeling robot that you are",
   },
-  shark: {
-    text: "You tried to leave the map. The giant shark that patrols the edge of the world swallowed you whole.",
+  cthulhu: {
+    text: "You tried to leave the map. Great Cthulhu, who waits at the edge of the world, rose from the deep and ate you.",
     retry: "Try again as the sentient, feeling robot that you are",
   },
   revive: "Revive as an invincible ghost",

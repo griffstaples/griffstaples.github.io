@@ -84,7 +84,7 @@ export interface Telemetry {
   ghost: boolean;
   // Distance to the edge of the survey area (negative outside it).
   edge: number;
-  shark: { x: number; z: number; dist: number } | null;
+  cthulhu: { x: number; z: number; dist: number } | null;
   // Strength of the mystery pinger heard faintly during the mission.
   secretPing: number;
   secret: SecretTelemetry | null;
@@ -106,5 +106,5 @@ export type WorldEvent =
   | { type: "station"; index: number }
   | { type: "complete"; stats: MissionStats }
   | { type: "treasure" }
-  | { type: "destroyed"; cause: "kraken" | "shark" }
+  | { type: "destroyed"; cause: "kraken" | "cthulhu" }
   | { type: "log"; text: string; level?: "info" | "ok" | "warn" };
