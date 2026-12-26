@@ -300,6 +300,7 @@ const Specs = styled.div`
 
 const DEFAULT_CONFIG: ControllerConfig = { id: "teleop", kp: 2.4, kd: 0.8 };
 const NO_INPUT: TeleopInput = { up: false, down: false, left: false, right: false };
+const BRAKE: TeleopInput = { ...NO_INPUT, brake: true };
 
 const KEYMAP: Record<string, keyof TeleopInput> = {
   KeyW: "up",
@@ -368,12 +369,15 @@ export const Playground: React.FC = () => {
     if (e.type === "log") {
       setRunLog((l) => [...l.slice(-60), line(e.text, e.level ?? "info")]);
     } else if (e.type === "station") {
+      // Drop whatever was held (a finger on the joystick vanishes with it).
+      setTeleop(NO_INPUT);
       setActiveStation(e.index);
     } else if (e.type === "complete") {
       setActiveStation(null);
       setStats(e.stats);
       setPhase("complete");
     } else if (e.type === "treasure") {
+      setTeleop(NO_INPUT);
       setTreasureOpen(true);
       setTreasureFound(true);
     } else if (e.type === "destroyed") {
@@ -439,9 +443,12 @@ export const Playground: React.FC = () => {
   useEffect(() => {
     world?.setCamMode(camMode);
   }, [world, camMode]);
+  // While a card is open the boat brakes and ignores the controls, so it is
+  // still where you left it when you close the card.
+  const inputPaused = activeStation !== null || treasureOpen;
   useEffect(() => {
-    world?.setTeleop(teleop);
-  }, [world, teleop]);
+    world?.setTeleop(inputPaused ? BRAKE : teleop);
+  }, [world, teleop, inputPaused]);
   // Nobody gets eaten while reading a card.
   useEffect(() => {
     world?.setKrakenFrozen(activeStation !== null || treasureOpen);

@@ -184,12 +184,32 @@ const bangBangCommand = (s: BoatState, leg: Leg): Command => {
   return { surge: dist < 5 ? 0.45 : 0.8, yaw };
 };
 
-export const teleopCommand = (input: TeleopInput): Command => {
-  const sy = input.stickY ?? 0;
-  const sx = input.stickX ?? 0;
+// Touch joystick tuning. Keyboard input never goes through this.
+export const STICK = {
+  yaw: 0.75, // full sideways ≈ 2.7 rad/s spin
+  turnSlow: 0.85, // how much a hard turn takes off the throttle
+};
+
+const brakeCommand = (s: BoatState): Command => ({
+  surge: clamp(-0.12 * s.u, -0.5, 0),
+  yaw: clamp(-0.8 * s.r, -1, 1),
+});
+
+export const teleopCommand = (input: TeleopInput, s: BoatState): Command => {
+  const keys = input.up || input.down || input.left || input.right;
+  if (!keys && (input.stickX !== undefined || input.stickY !== undefined)) {
+    // Joystick: turning takes priority over throttle, so a hard turn slows
+    // the boat and tightens the circle instead of saturating a thruster.
+    const yaw = -(input.stickX ?? 0) * STICK.yaw;
+    const sy = input.stickY ?? 0;
+    const throttle = sy >= 0 ? sy : sy * 0.7;
+    const cap = Math.max(0, 1 - Math.abs(yaw) * STICK.turnSlow / STICK.yaw);
+    return { surge: Math.sign(throttle) * Math.min(Math.abs(throttle), Math.max(cap, 0.15)), yaw };
+  }
+  if (!keys && input.brake) return brakeCommand(s);
   return {
-    surge: clamp((input.up ? 1 : 0) - (input.down ? 0.7 : 0) + (sy < 0 ? sy * 0.7 : sy), -0.7, 1),
-    yaw: clamp((input.left ? 1 : 0) - (input.right ? 1 : 0) - sx, -1, 1),
+    surge: (input.up ? 1 : 0) - (input.down ? 0.7 : 0),
+    yaw: (input.left ? 1 : 0) - (input.right ? 1 : 0),
   };
 };
 
