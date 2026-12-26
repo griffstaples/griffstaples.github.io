@@ -202,7 +202,7 @@ const Name = styled.h1`
 `;
 
 const Role = styled.p`
-  margin: 0 0 14px;
+  margin: 0 0 26px;
   font-size: clamp(18px, 2.2vw, 23px);
   line-height: 1.35;
   color: #fff;
@@ -211,14 +211,6 @@ const Role = styled.p`
     font-style: normal;
     color: ${Colours.NeonBlue};
   }
-`;
-
-const Pitch = styled.p`
-  margin: 0 0 26px;
-  font-size: 15px;
-  line-height: 1.65;
-  color: ${Colours.TextMuted};
-  max-width: 50ch;
 `;
 
 const CtaRow = styled.div`
@@ -637,11 +629,6 @@ export const Playground: React.FC = () => {
                 I build robots end to end: <em>CAD, power, firmware, autonomy and edge ML</em>,
                 then take them out on the water.
               </Role>
-              <Pitch>
-                Want the hands-on version? Wire up this survey boat, pick its
-                controller and send it out to five buoys. Each buoy is a project
-                of mine. It takes about two minutes.
-              </Pitch>
               <CtaRow>
                 <PlayButton type="button" onClick={startBuild} disabled={!playable}>
                   ▶ Play the interactive build
