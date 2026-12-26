@@ -43,6 +43,7 @@ const HudPanel = styled(Panel)`
   color: ${Colours.TextMuted};
 `;
 
+// Phones keep the view clear: no telemetry column and no map.
 const LeftColumn = styled.div`
   position: absolute;
   top: 68px;
@@ -53,9 +54,7 @@ const LeftColumn = styled.div`
   width: 238px;
 
   @media (max-width: ${Breakpoints.medium}) {
-    top: 60px;
-    left: 8px;
-    width: 170px;
+    display: none;
   }
 `;
 
@@ -65,8 +64,7 @@ const RightColumn = styled.div`
   right: 12px;
 
   @media (max-width: ${Breakpoints.medium}) {
-    top: 60px;
-    right: 8px;
+    display: none;
   }
 `;
 
@@ -802,28 +800,53 @@ const PadOnly = styled.div`
   }
 `;
 
-const StickOnly = styled.div`
+const STICK_R = 62;
+const KNOB_R = 26;
+const STICK_MAX = STICK_R - KNOB_R / 2;
+const STICK_REST_BOTTOM = 70;
+
+// The touch area: the whole lower part of the screen. The stick appears
+// under the thumb wherever it lands, and follows the thumb if it slides past
+// the rim, so it never pins against an edge.
+const StickZone = styled.div`
   display: none;
 
   @media ${touchQuery} {
     display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
 `;
 
-const STICK_R = 62;
-const KNOB_R = 26;
+const StickHint = styled.div`
+  position: absolute;
+  left: 50%;
+  bottom: ${STICK_REST_BOTTOM + STICK_R * 2 + 8}px;
+  transform: translateX(-50%);
+  font-family: ${mono};
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: ${Colours.TextDim};
+  white-space: nowrap;
+  pointer-events: none;
+`;
 
 const StickBase = styled.div<{ $on: boolean }>`
-  position: relative;
+  position: absolute;
+  pointer-events: none;
   width: ${STICK_R * 2}px;
   height: ${STICK_R * 2}px;
   border-radius: 50%;
   border: 1px solid ${(p) => (p.$on ? Colours.NeonBlue : "rgba(255,255,255,0.25)")};
   background: radial-gradient(circle, rgba(0, 239, 255, 0.08) 0%, rgba(10, 16, 18, 0.7) 70%);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  opacity: ${(p) => (p.$on ? 1 : 0.7)};
 
   &::before,
   &::after {
@@ -859,55 +882,107 @@ const StickKnob = styled.div<{ $on: boolean }>`
   pointer-events: none;
 `;
 
-// Push up to drive forward, sideways to turn (the boat can spin in place).
-const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({ onChange }) => {
-  const baseRef = useRef<HTMLDivElement>(null);
-  const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
+const useMediaQuery = (query: string) => {
+  const [match, setMatch] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const update = () => setMatch(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, [query]);
+  return match;
+};
 
-  const update = (e: React.PointerEvent) => {
-    const r = baseRef.current?.getBoundingClientRect();
-    if (!r) return;
-    let dx = e.clientX - (r.left + r.width / 2);
-    let dy = e.clientY - (r.top + r.height / 2);
-    const max = STICK_R - KNOB_R / 2;
-    const len = Math.hypot(dx, dy);
-    if (len > max) {
-      dx *= max / len;
-      dy *= max / len;
-    }
-    setKnob({ x: dx, y: dy });
-    // A small dead zone, then a gentle curve so small nudges steer finely.
-    const shape = (v: number) => {
-      const a = Math.max(0, (Math.abs(v) - 0.12) / 0.88);
-      return Math.sign(v) * Math.pow(a, 1.4);
-    };
-    onChange({ up: false, down: false, left: false, right: false, stickX: shape(dx / max), stickY: shape(-dy / max) });
+const RELEASED: TeleopInput = { up: false, down: false, left: false, right: false, brake: true };
+
+// Floating joystick: push up to drive forward, sideways to turn (the boat
+// can spin in place). Let go and it brakes to a stop.
+const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({ onChange }) => {
+  const zoneRef = useRef<HTMLDivElement>(null);
+  const pointer = useRef<number | null>(null);
+  const origin = useRef({ x: 0, y: 0 });
+  const [view, setView] = useState<{ ox: number; oy: number; kx: number; ky: number } | null>(null);
+  const changeRef = useRef(onChange);
+
+  useEffect(() => {
+    changeRef.current = onChange;
+  }, [onChange]);
+  // If the stick disappears mid-drag (a card opens), let go of the throttle.
+  useEffect(() => () => changeRef.current(RELEASED), []);
+
+  const local = (e: React.PointerEvent) => {
+    const r = zoneRef.current?.getBoundingClientRect();
+    return { x: e.clientX - (r?.left ?? 0), y: e.clientY - (r?.top ?? 0) };
   };
 
-  const release = () => {
-    setKnob(null);
-    onChange({ up: false, down: false, left: false, right: false });
+  const send = (dx: number, dy: number) => {
+    const shape = (v: number) => Math.sign(v) * Math.max(0, (Math.abs(v) - 0.1) / 0.9);
+    onChange({
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      stickX: shape(dx / STICK_MAX),
+      stickY: shape(-dy / STICK_MAX),
+    });
+  };
+
+  const move = (p: { x: number; y: number }) => {
+    let dx = p.x - origin.current.x;
+    let dy = p.y - origin.current.y;
+    const len = Math.hypot(dx, dy);
+    if (len > STICK_MAX) {
+      // Drag the base along behind the thumb.
+      const k = 1 - STICK_MAX / len;
+      origin.current = { x: origin.current.x + dx * k, y: origin.current.y + dy * k };
+      dx *= 1 - k;
+      dy *= 1 - k;
+    }
+    setView({ ox: origin.current.x, oy: origin.current.y, kx: dx, ky: dy });
+    send(dx, dy);
+  };
+
+  const end = (e: React.PointerEvent) => {
+    if (e.pointerId !== pointer.current) return;
+    pointer.current = null;
+    setView(null);
+    onChange(RELEASED);
   };
 
   return (
-    <StickBase
-      ref={baseRef}
-      $on={!!knob}
+    <StickZone
+      ref={zoneRef}
       role="application"
-      aria-label="Drive joystick: push up to go forward, sideways to turn"
+      aria-label="Drive joystick: touch and drag up to go forward, sideways to turn, let go to stop"
       onPointerDown={(e) => {
+        if (pointer.current !== null) return;
         e.preventDefault();
+        pointer.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
-        update(e);
+        origin.current = local(e);
+        move(origin.current);
       }}
-      onPointerMove={(e) => knob && update(e)}
-      onPointerUp={release}
-      onPointerCancel={release}
-      onLostPointerCapture={release}
+      onPointerMove={(e) => {
+        if (e.pointerId === pointer.current) move(local(e));
+      }}
+      onPointerUp={end}
+      onPointerCancel={end}
+      onLostPointerCapture={end}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <StickKnob $on={!!knob} style={knob ? { transform: `translate(${knob.x}px, ${knob.y}px)` } : undefined} />
-    </StickBase>
+      {!view && <StickHint>DRAG TO DRIVE · LET GO TO STOP</StickHint>}
+      <StickBase
+        $on={!!view}
+        style={
+          view
+            ? { left: view.ox - STICK_R, top: view.oy - STICK_R }
+            : { left: `calc(50% - ${STICK_R}px)`, bottom: STICK_REST_BOTTOM }
+        }
+      >
+        <StickKnob $on={!!view} style={view ? { transform: `translate(${view.kx}px, ${view.ky}px)` } : undefined} />
+      </StickBase>
+    </StickZone>
   );
 };
 
@@ -983,8 +1058,9 @@ const Alarm = styled.div`
     animation: none;
   }
   @media (max-width: ${Breakpoints.medium}) {
-    top: auto;
-    bottom: 210px;
+    top: 58px;
+    font-size: 11px;
+    padding: 5px 10px;
   }
 `;
 
@@ -1008,6 +1084,7 @@ export const RunHud: React.FC<Props> = ({
   onDebrief,
 }) => {
   const [t, setT] = useState<Telemetry>(() => world.getTelemetry());
+  const touch = useMediaQuery(touchQuery);
   // The minimap zooms out (and stays out) once the boat leaves the chart.
   const [wideMap, setWideMap] = useState(() => explore || offChart(world.getTelemetry()));
   const pipRef = useRef<HTMLDivElement>(null);
@@ -1212,17 +1289,14 @@ export const RunHud: React.FC<Props> = ({
         <LogConsole lines={log.slice(-30)} style={{ height: 104 }} />
       </BottomLeft>
 
+      {activeStation === null && !treasureOpen && teleopMode && touch && <Joystick onChange={onTeleop} />}
+
       {activeStation === null && !treasureOpen && (
         <BottomCenter>
           {teleopMode && (
             <PadOnly>
               <TeleopPad input={teleop} onChange={onTeleop} />
             </PadOnly>
-          )}
-          {teleopMode && (
-            <StickOnly>
-              <Joystick onChange={onTeleop} />
-            </StickOnly>
           )}
           {teleopMode && <HideOnNarrow><Hint>WASD / arrows · C camera</Hint></HideOnNarrow>}
           <Segmented style={{ flexWrap: "nowrap" }}>

@@ -1721,7 +1721,7 @@ export class World {
     const target = this.stations[Math.min(this.targetIndex, N - 1)];
     const leg: Leg = { from: this.legFrom, to: { x: target.position[0], z: target.position[1] } };
 
-    const cmd = teleop ? teleopCommand(this.teleop) : autoCommand(this.state, leg, this.controller, this.holding);
+    const cmd = teleop ? teleopCommand(this.teleop, this.state) : autoCommand(this.state, leg, this.controller, this.holding);
     stepBoat(this.state, cmd, dt, this.simTime);
     this.simTime += dt;
 

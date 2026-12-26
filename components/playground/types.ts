@@ -32,6 +32,9 @@ export interface TeleopInput {
   // Analog stick (touch joystick), each -1..1: x is right, y is forward.
   stickX?: number;
   stickY?: number;
+  // Touch joystick released (or input paused): actively brake to a stop
+  // rather than coasting.
+  brake?: boolean;
 }
 
 export type WireKind = "power" | "signal";
