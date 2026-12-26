@@ -333,6 +333,7 @@ export const Playground: React.FC = () => {
   const [teleop, setTeleop] = useState<TeleopInput>(NO_INPUT);
   const [treasureOpen, setTreasureOpen] = useState(false);
   const [treasureFound, setTreasureFound] = useState(false);
+  const [lostCause, setLostCause] = useState<"kraken" | "shark">("kraken");
   const autoTimers = useRef<number[]>([]);
   // Which phase the kraken ended, so a ghost revive can pick it back up.
   const phaseRef = useRef<Phase>(phase);
@@ -377,6 +378,7 @@ export const Playground: React.FC = () => {
       setTreasureFound(true);
     } else if (e.type === "destroyed") {
       lostFrom.current = phaseRef.current;
+      setLostCause(e.cause);
       setActiveStation(null);
       setTreasureOpen(false);
       setTeleop(NO_INPUT);
@@ -700,7 +702,7 @@ export const Playground: React.FC = () => {
         />
       )}
 
-      {phase === "lost" && <LostCard onRevive={revive} onRetry={retry} />}
+      {phase === "lost" && <LostCard cause={lostCause} onRevive={revive} onRetry={retry} />}
 
       {phase === "complete" && stats && (
         <MissionComplete

@@ -12,6 +12,7 @@ const MENU_OPTIONS = [
   { id: "about", name: "about", link: "about-title" },
   { id: "projects", name: "projects", link: "project-title" },
   { id: "contact", name: "contact", link: "contact-title" },
+  { id: "play", name: "play ▶", link: "", href: "/" },
 ];
 
 const HeaderWrapper = styled.div`

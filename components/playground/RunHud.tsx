@@ -5,6 +5,7 @@ import { Colours } from "styles/Colours";
 import { Breakpoints } from "styles/Breakpoints";
 import { CONTROLLERS, DEATH, LINKS, SECRET, Station } from "./content";
 import { COVE, ROCKS, SECRET_BIN, SECRET_KHZ } from "./secret";
+import { SAFE, WARN_DISTANCE } from "./shark";
 import { ControllerConfig, ControllerId, SecretTelemetry, Telemetry, TeleopInput } from "./types";
 import type { World } from "./World";
 import { LogConsole, LogLine, PID_PRESETS } from "./Steps";
@@ -276,7 +277,9 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean; 
           <polyline points={path} fill="none" stroke="rgba(122,217,224,0.35)" strokeDasharray="3 3" />
         )}
         {trail && <polyline points={trail} fill="none" stroke={Colours.NeonBlue} strokeWidth="1.5" strokeOpacity="0.8" />}
+        {wide && <SurveyEdge size={S} m={m} />}
         {ex && <SonarOverlay t={t} ex={ex} size={S} m={m} scale={scale} bx={bx} by={by} />}
+        {t.shark && <SharkBlip t={t} size={S} m={m} />}
         {stations.map((s, i) => {
           const [x, y] = mapPoint(s.position[0], s.position[1], S, m);
           const done = t.visited[i];
@@ -298,6 +301,30 @@ const Minimap: React.FC<{ t: Telemetry; stations: Station[]; showPath: boolean; 
       </MapSvg>
     </HudPanel>
   );
+};
+
+// The edge of the survey area: past it, the shark.
+const SurveyEdge: React.FC<{ size: number; m: MapBounds }> = ({ size, m }) => {
+  const [x0, y0] = mapPoint(SAFE.xMax, SAFE.zMax, size, m);
+  const [x1, y1] = mapPoint(SAFE.xMin, SAFE.zMin, size, m);
+  return (
+    <rect
+      x={Math.min(x0, x1)}
+      y={Math.min(y0, y1)}
+      width={Math.abs(x1 - x0)}
+      height={Math.abs(y1 - y0)}
+      fill="none"
+      stroke={POWER_COLOUR}
+      strokeOpacity="0.55"
+      strokeDasharray="4 3"
+    />
+  );
+};
+
+const SharkBlip: React.FC<{ t: Telemetry; size: number; m: MapBounds }> = ({ t, size, m }) => {
+  if (!t.shark) return null;
+  const [x, y] = mapPoint(t.shark.x, t.shark.z, size, m);
+  return <KrakenBlip $chasing cx={x} cy={y} r={6} fill={POWER_COLOUR} />;
 };
 
 const SonarOverlay: React.FC<{
@@ -766,6 +793,124 @@ const PadKey = styled.button<{ $on: boolean }>`
   touch-action: none;
 `;
 
+// Phones and touch screens get a joystick; mouse and keyboard keep the pad.
+const touchQuery = `(max-width: ${Breakpoints.medium}), (pointer: coarse)`;
+
+const PadOnly = styled.div`
+  @media ${touchQuery} {
+    display: none;
+  }
+`;
+
+const StickOnly = styled.div`
+  display: none;
+
+  @media ${touchQuery} {
+    display: block;
+  }
+`;
+
+const STICK_R = 62;
+const KNOB_R = 26;
+
+const StickBase = styled.div<{ $on: boolean }>`
+  position: relative;
+  width: ${STICK_R * 2}px;
+  height: ${STICK_R * 2}px;
+  border-radius: 50%;
+  border: 1px solid ${(p) => (p.$on ? Colours.NeonBlue : "rgba(255,255,255,0.25)")};
+  background: radial-gradient(circle, rgba(0, 239, 255, 0.08) 0%, rgba(10, 16, 18, 0.7) 70%);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+
+  &::before,
+  &::after {
+    content: "";
+    position: absolute;
+    background: rgba(255, 255, 255, 0.12);
+  }
+  &::before {
+    left: 50%;
+    top: 14px;
+    bottom: 14px;
+    width: 1px;
+  }
+  &::after {
+    top: 50%;
+    left: 14px;
+    right: 14px;
+    height: 1px;
+  }
+`;
+
+const StickKnob = styled.div<{ $on: boolean }>`
+  position: absolute;
+  z-index: 1;
+  left: ${STICK_R - KNOB_R}px;
+  top: ${STICK_R - KNOB_R}px;
+  width: ${KNOB_R * 2}px;
+  height: ${KNOB_R * 2}px;
+  border-radius: 50%;
+  border: 1px solid ${Colours.NeonBlue};
+  background: ${(p) => (p.$on ? "rgba(0, 239, 255, 0.45)" : "rgba(0, 239, 255, 0.2)")};
+  box-shadow: 0 0 14px rgba(0, 239, 255, 0.35);
+  pointer-events: none;
+`;
+
+// Push up to drive forward, sideways to turn (the boat can spin in place).
+const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({ onChange }) => {
+  const baseRef = useRef<HTMLDivElement>(null);
+  const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
+
+  const update = (e: React.PointerEvent) => {
+    const r = baseRef.current?.getBoundingClientRect();
+    if (!r) return;
+    let dx = e.clientX - (r.left + r.width / 2);
+    let dy = e.clientY - (r.top + r.height / 2);
+    const max = STICK_R - KNOB_R / 2;
+    const len = Math.hypot(dx, dy);
+    if (len > max) {
+      dx *= max / len;
+      dy *= max / len;
+    }
+    setKnob({ x: dx, y: dy });
+    // A small dead zone, then a gentle curve so small nudges steer finely.
+    const shape = (v: number) => {
+      const a = Math.max(0, (Math.abs(v) - 0.12) / 0.88);
+      return Math.sign(v) * Math.pow(a, 1.4);
+    };
+    onChange({ up: false, down: false, left: false, right: false, stickX: shape(dx / max), stickY: shape(-dy / max) });
+  };
+
+  const release = () => {
+    setKnob(null);
+    onChange({ up: false, down: false, left: false, right: false });
+  };
+
+  return (
+    <StickBase
+      ref={baseRef}
+      $on={!!knob}
+      role="application"
+      aria-label="Drive joystick: push up to go forward, sideways to turn"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.currentTarget.setPointerCapture(e.pointerId);
+        update(e);
+      }}
+      onPointerMove={(e) => knob && update(e)}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onLostPointerCapture={release}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <StickKnob $on={!!knob} style={knob ? { transform: `translate(${knob.x}px, ${knob.y}px)` } : undefined} />
+    </StickBase>
+  );
+};
+
 const Hint = styled.div`
   font-family: ${mono};
   font-size: 11px;
@@ -890,6 +1035,15 @@ export const RunHud: React.FC<Props> = ({
   const ex = t.secret;
   const kraken = ex?.kraken;
   const chasing = kraken?.mode === "chase" || kraken?.mode === "alert";
+  const alarm = t.shark
+    ? `⚠ SOMETHING HUGE · ${t.shark.dist.toFixed(0)} m`
+    : t.edge < 0
+      ? "⚠ OUTSIDE SURVEY AREA"
+      : chasing && kraken
+        ? `⚠ LARGE CONTACT · ${kraken.dist.toFixed(0)} m`
+        : t.edge < WARN_DISTANCE
+          ? "⚠ LEAVING SURVEY AREA"
+          : null;
   const onSonar = !!kraken && kraken.mode !== "dive" && kraken.dist < SONAR_RANGE;
 
   const setController = (id: ControllerId) => {
@@ -899,8 +1053,9 @@ export const RunHud: React.FC<Props> = ({
 
   return (
     <Hud>
-      {chasing && kraken && <Alarm role="status">⚠ LARGE CONTACT · {kraken.dist.toFixed(0)} m</Alarm>}
+      {alarm && <Alarm role="status">{alarm}</Alarm>}
       <LeftColumn>
+        <HideOnNarrow>
         {explore ? (
           <HudPanel>
             <PanelTitle>
@@ -952,6 +1107,7 @@ export const RunHud: React.FC<Props> = ({
           </Metric>
         </HudPanel>
         )}
+        </HideOnNarrow>
         <HudPanel>
           <PanelTitle>
             <span>Telemetry</span>
@@ -1058,7 +1214,16 @@ export const RunHud: React.FC<Props> = ({
 
       {activeStation === null && !treasureOpen && (
         <BottomCenter>
-          {teleopMode && <TeleopPad input={teleop} onChange={onTeleop} />}
+          {teleopMode && (
+            <PadOnly>
+              <TeleopPad input={teleop} onChange={onTeleop} />
+            </PadOnly>
+          )}
+          {teleopMode && (
+            <StickOnly>
+              <Joystick onChange={onTeleop} />
+            </StickOnly>
+          )}
           {teleopMode && <HideOnNarrow><Hint>WASD / arrows · C camera</Hint></HideOnNarrow>}
           <Segmented style={{ flexWrap: "nowrap" }}>
             <SmallButton type="button" onClick={() => onCamMode(camMode === "chase" ? "overview" : "chase")}>
@@ -1317,7 +1482,11 @@ const LostActions = styled.div`
   }
 `;
 
-export const LostCard: React.FC<{ onRevive: () => void; onRetry: () => void }> = ({ onRevive, onRetry }) => {
+export const LostCard: React.FC<{ cause: "kraken" | "shark"; onRevive: () => void; onRetry: () => void }> = ({
+  cause,
+  onRevive,
+  onRetry,
+}) => {
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     ref.current?.focus({ preventScroll: true });
@@ -1325,13 +1494,13 @@ export const LostCard: React.FC<{ onRevive: () => void; onRetry: () => void }> =
   return (
     <LostPanel role="alertdialog" aria-label={DEATH.title}>
       <h2 style={{ margin: "0 0 8px", fontSize: 28, color: "#fff" }}>{DEATH.title}</h2>
-      <p style={{ margin: "0 0 20px", color: Colours.TextMuted, fontSize: 15, lineHeight: 1.55 }}>{DEATH.text}</p>
+      <p style={{ margin: "0 0 20px", color: Colours.TextMuted, fontSize: 15, lineHeight: 1.55 }}>{DEATH[cause].text}</p>
       <LostActions>
         <PrimaryButton ref={ref} type="button" onClick={onRevive}>
           👻 {DEATH.revive}
         </PrimaryButton>
         <GhostButton type="button" onClick={onRetry}>
-          {DEATH.retry}
+          {DEATH[cause].retry}
         </GhostButton>
         <GhostLink href={LINKS.site}>{DEATH.skip}</GhostLink>
       </LostActions>

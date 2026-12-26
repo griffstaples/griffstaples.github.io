@@ -1,5 +1,6 @@
 import { MenuIcon } from "components/global/MenuIcon";
 import { useScrollToId } from "hooks/useScrollToId";
+import { useRouter } from "next/router";
 import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
 import { Colours } from "styles/Colours";
@@ -12,25 +13,40 @@ const MenuOptionContainer = styled.div`
 
 const IconContainer = styled.div``;
 
-const DropDownContainer = styled.ul<{ isOpen: boolean }>`
+const DropDownContainer = styled.ul<{ $isOpen: boolean }>`
   margin: 0px;
+  padding: 6px 0;
   display: flex;
   position: absolute;
-  right: ${(props) => (props.isOpen ? "0px" : "-100px")};
+  z-index: 20;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 150px;
   color: white;
   font-family: ${monospaceFontStack(sourceCodePro.style.fontFamily)};
   flex-direction: column;
   font-size: 14px;
-  align-items: end;
-  transition: right ease 0.5s;
+  align-items: stretch;
+  background: rgba(10, 16, 18, 0.97);
+  border: 1px solid rgba(0, 239, 255, 0.25);
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  opacity: ${(props) => (props.$isOpen ? 1 : 0)};
+  visibility: ${(props) => (props.$isOpen ? "visible" : "hidden")};
+  transform: translateY(${(props) => (props.$isOpen ? "0" : "-6px")});
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
 `;
 
 const DropDownOption = styled.li`
   list-style-type: none;
-  opacity: 0.5;
-  padding: 8px 0px;
+  text-align: right;
+  color: ${Colours.TextRegular};
+  padding: 11px 18px;
+  cursor: pointer;
+  &:hover,
   &:active {
-    opacity: 1;
+    color: ${Colours.NeonBlue};
+    background: rgba(0, 239, 255, 0.08);
   }
 `;
 
@@ -44,6 +60,7 @@ const menuId = "header-menu";
 const MenuOptions: React.FC<Props> = ({ options, position }) => {
   const [isOpen, setIsOpen] = useState(false);
   const scrollToId = useScrollToId();
+  const router = useRouter();
 
   // close on outside click
   const handleOutsideClick = useCallback(
@@ -77,14 +94,15 @@ const MenuOptions: React.FC<Props> = ({ options, position }) => {
       <IconContainer onClick={toggleDropDown}>
         <MenuIcon size={24} stroke={Colours.NeonBlue} />
       </IconContainer>
-      <DropDownContainer isOpen={isOpen}>
+      <DropDownContainer $isOpen={isOpen}>
         {options.map((option, i) => {
           return (
             <DropDownOption
               key={`option-${i}`}
               onClick={() => {
-                scrollToId(option.link);
                 closeDropDown();
+                if (option.href) router.push(option.href);
+                else scrollToId(option.link);
               }}
             >
               {option.name}

@@ -23,6 +23,7 @@ import {
   wrapAngle,
 } from "./sim";
 import { Station } from "./content";
+import { HARD, SharkState, createShark, edgeDistance, pullInside, stepShark } from "./shark";
 import {
   COVE,
   ISLET,
@@ -618,6 +619,112 @@ const buildChest = (dot: THREE.Texture) => {
   return { root, lid, led, glow, gold };
 };
 
+// A fin from a 2D outline: drawn with x running back along the body and y
+// up, then stood upright so it lies in the body's vertical plane.
+const finGeometry = (points: Array<[number, number]>, thickness: number) => {
+  const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y)));
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+  geo.translate(0, 0, -thickness / 2);
+  geo.rotateY(Math.PI / 2); // outline x → -z (backwards)
+  return geo;
+};
+
+// A great big shark, about 14 m long. The snout is at the origin and the
+// body trails back along -z. The lower jaw hinges open for the lunge.
+const buildShark = () => {
+  const root = new THREE.Group(); // position + heading
+  const pitch = new THREE.Group(); // rises, sinks and tilts about mid-body
+  pitch.position.z = -6;
+  root.add(pitch);
+  const model = new THREE.Group();
+  model.position.z = 6;
+  pitch.add(model);
+
+  const TOP = new THREE.Color("#3e4d58");
+  const BELLY = new THREE.Color("#d9dfe2");
+  const bodyGeo = new THREE.SphereGeometry(1, 28, 18);
+  const colours: number[] = [];
+  const pos = bodyGeo.attributes.position as THREE.BufferAttribute;
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const y = pos.getY(i);
+    c.copy(BELLY).lerp(TOP, THREE.MathUtils.smoothstep(y, -0.35, 0.25));
+    colours.push(c.r, c.g, c.b);
+  }
+  bodyGeo.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  const skin = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.1 });
+  const finMat = new THREE.MeshStandardMaterial({ color: TOP, roughness: 0.5, metalness: 0.1 });
+  const body = new THREE.Mesh(bodyGeo, skin);
+  body.scale.set(1.9, 1.8, 6.8);
+  body.position.z = -6.6;
+  model.add(body);
+
+  // Mouth: a dark gullet that shows when the jaw drops, ringed with teeth.
+  const gullet = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 16, 10),
+    new THREE.MeshStandardMaterial({ color: "#3a0508", emissive: "#250203", roughness: 0.9 })
+  );
+  gullet.scale.set(1.35, 0.8, 2.4);
+  gullet.position.set(0, -0.9, -2.8);
+  model.add(gullet);
+  const toothMat = new THREE.MeshStandardMaterial({ color: "#f4f1e8", roughness: 0.4 });
+  const toothGeo = new THREE.ConeGeometry(0.09, 0.42, 6);
+  const TEETH = 13;
+  for (let i = 0; i < TEETH; i++) {
+    const u = (i / (TEETH - 1)) * 2 - 1;
+    const tooth = new THREE.Mesh(toothGeo, toothMat);
+    tooth.position.set(1.25 * u * (1 - 0.15 * u * u), -1.1, -0.8 - 2.2 * u * u);
+    tooth.rotation.x = Math.PI; // pointing down
+    model.add(tooth);
+  }
+
+  // The lower jaw hinges at the back of the mouth.
+  const jaw = new THREE.Group();
+  jaw.position.set(0, -0.85, -4.2);
+  model.add(jaw);
+  const jawMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 10), new THREE.MeshStandardMaterial({ color: BELLY, roughness: 0.5 }));
+  jawMesh.scale.set(1.55, 0.5, 2.8);
+  jawMesh.position.set(0, -0.15, 0.8);
+  jaw.add(jawMesh);
+  for (let i = 0; i < TEETH - 2; i++) {
+    const u = (i / (TEETH - 3)) * 2 - 1;
+    const tooth = new THREE.Mesh(toothGeo, toothMat);
+    tooth.position.set(1.15 * u * (1 - 0.15 * u * u), 0.3, 3.2 - 2.1 * u * u);
+    jaw.add(tooth);
+  }
+
+  const eyeMat = new THREE.MeshStandardMaterial({ color: "#050708", roughness: 0.2, metalness: 0.4 });
+  for (const side of [1, -1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), eyeMat);
+    eye.position.set(1.22 * side, 0.3, -1.9);
+    model.add(eye);
+    // Pectoral fins, swept back and down.
+    const pec = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 1.3), finMat);
+    pec.position.set(2.2 * side, -0.9, -4.6);
+    pec.rotation.set(0, side * 0.45, side * -0.45);
+    model.add(pec);
+  }
+
+  const dorsal = new THREE.Mesh(finGeometry([[0, 0], [2.6, 0], [2.3, 3.3]], 0.26), finMat);
+  dorsal.position.set(0, 1.45, -4.4);
+  model.add(dorsal);
+
+  // The tail sweeps side to side from the end of the body.
+  const tail = new THREE.Group();
+  tail.position.z = -12.6;
+  model.add(tail);
+  const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.35, 2.2, 12), finMat);
+  stalk.rotation.x = Math.PI / 2;
+  stalk.position.z = -0.6;
+  tail.add(stalk);
+  const fluke = new THREE.Mesh(finGeometry([[0, 0.3], [1.0, 0], [2.7, 3.4], [1.1, 0.2], [2.0, -2.2], [0.4, -0.3]], 0.22), finMat);
+  fluke.position.z = -1.4;
+  tail.add(fluke);
+
+  root.visible = false;
+  return { root, pitch, jaw, tail };
+};
+
 const TENTACLES = 6;
 const TENTACLE_SEGMENTS = 7;
 const SEGMENT_LENGTH = 0.6;
@@ -791,6 +898,15 @@ export class World {
   private dead = false;
   private deathAge = 0;
   private sink = 0;
+  private deathCause: "kraken" | "shark" = "kraken";
+  // The giant shark that guards the edge of the map.
+  private shark: SharkState = createShark();
+  private sharkVis = buildShark();
+  private sharkY = -6;
+  private sharkPitch = 0;
+  private sharkJaw = 0;
+  private sharkSpray = 0;
+  private warnedEdge = false;
   // Revived as a ghost: see-through, and the kraken can't hurt it.
   private ghost = false;
   private ghostSaved = new Map<THREE.Material, { opacity: number; transparent: boolean; depthWrite: boolean; emissive?: THREE.Color; emissiveIntensity?: number }>();
@@ -900,6 +1016,7 @@ export class World {
     this.scene.add(field.rocks, field.foam);
     this.scene.add(this.chest.root);
     this.scene.add(this.krakenVis.root);
+    this.scene.add(this.sharkVis.root);
 
     // Wake trail
     this.trailPositions = new Float32Array(600 * 3);
@@ -1127,6 +1244,8 @@ export class World {
     this.sink = 0;
     if (this.ghost) this.setGhostLook(false);
     this.ghost = false;
+    this.shark = createShark();
+    this.warnedEdge = false;
   }
 
   // Free roam again from the dock, mortal, with a fresh kraken.
@@ -1149,6 +1268,14 @@ export class World {
     this.setGhostLook(true);
     const s = this.state;
     s.u = s.v = s.r = s.tl = s.tr = 0;
+    if (this.deathCause === "shark") {
+      // Spat back out inside the survey area, facing the middle.
+      const p = pullInside(s.x, s.z);
+      s.x = p.x;
+      s.z = p.z;
+      s.psi = Math.atan2(12 - s.x, 45 - s.z);
+      this.shark = createShark();
+    }
     this.kraken.mode = "dive";
     this.kraken.timer = 4;
     this.addPing(s.x, s.z, 1);
@@ -1244,6 +1371,11 @@ export class World {
       pingBearing: ping.bearing,
       pingChirp: this.phase === "explore",
       ghost: this.ghost,
+      edge: edgeDistance(this.state.x, this.state.z),
+      shark:
+        this.shark.mode === "hunt" || this.shark.mode === "lunge"
+          ? { x: this.shark.x, z: this.shark.z, dist: Math.hypot(this.shark.x - this.state.x, this.shark.z - this.state.z) }
+          : null,
       // During the mission the mystery pinger is a faint second chirp.
       secretPing:
         this.phase === "run" ? clamp(1 - Math.hypot(COVE.x - this.state.x, COVE.z - this.state.z) / 170, 0.06, 1) * 0.55 : 0,
@@ -1593,9 +1725,9 @@ export class World {
     stepBoat(this.state, cmd, dt, this.simTime);
     this.simTime += dt;
 
-    // Keep the boat inside the survey area (which reaches the rock field).
-    this.state.x = clamp(this.state.x, -60, 90);
-    this.state.z = clamp(this.state.z, -30, 148);
+    // The hard wall. The shark should get the boat long before this.
+    this.state.x = clamp(this.state.x, HARD.xMin, HARD.xMax);
+    this.state.z = clamp(this.state.z, HARD.zMin, HARD.zMax);
 
     const impact = collideRocks(this.state);
     this.bonkCooldown -= dt;
@@ -1680,7 +1812,8 @@ export class World {
       this.emit({ type: "treasure" });
     }
 
-    if (this.krakenFrozen) return;
+    this.stepEdge(dt);
+    if (this.dead || this.krakenFrozen) return;
     const k = this.kraken;
     const event = stepKraken(k, s, dt);
     if (event === "chase") {
@@ -1696,29 +1829,68 @@ export class World {
     }
   }
 
-  private kill() {
+  // The edge of the map and the shark that guards it.
+  private stepEdge(dt: number) {
+    const s = this.state;
+    const edge = edgeDistance(s.x, s.z);
+    if (edge > 20) this.warnedEdge = false;
+    else if (!this.warnedEdge && edge < 12) {
+      this.warnedEdge = true;
+      this.emit({ type: "log", text: "Nav: approaching the edge of the survey area.", level: "warn" });
+    }
+    const before = this.shark.mode;
+    const event = stepShark(this.shark, s, dt);
+    if (event === "spawn") {
+      this.emit({ type: "log", text: "Sonar: something HUGE, closing fast!", level: "warn" });
+    } else if (event === "left") {
+      this.emit({ type: "log", text: "Sonar: it's turning away. That was close." });
+    } else if (event === "caught") {
+      this.kill("shark");
+    }
+    if (before === "hunt" && this.shark.mode === "lunge") {
+      this.splash(this.shark.x, this.shark.z, 60, 3);
+      this.shake = Math.max(this.shake, 0.5);
+    }
+  }
+
+  private kill(cause: "kraken" | "shark" = "kraken") {
     const s = this.state;
     this.dead = true;
+    this.deathCause = cause;
     this.deathAge = 0;
     this.holding = false;
     s.tl = s.tr = s.u = s.v = 0;
     this.shake = 1;
     this.splash(s.x, s.z, 90, 3.5);
-    this.emit({ type: "log", text: "⚠ Hull breach. USV-01 is going down.", level: "warn" });
+    this.emit({
+      type: "log",
+      text: cause === "shark" ? "⚠ Swallowed whole. USV-01 is gone." : "⚠ Hull breach. USV-01 is going down.",
+      level: "warn",
+    });
   }
 
   // After a kill: drag the boat into the kraken and under, then report it.
   private stepDeath(dt: number) {
     const before = this.deathAge;
     this.deathAge += dt;
-    const k = this.kraken;
-    const pull = 1 - Math.exp(-dt * 1.6);
-    this.state.x += (k.x - this.state.x) * pull;
-    this.state.z += (k.z - this.state.z) * pull;
-    this.state.r += (2.5 - this.state.r) * pull;
-    this.state.psi = wrapAngle(this.state.psi + this.state.r * dt);
-    this.sink = Math.min(3, Math.max(0, this.deathAge - 0.4) * 1.6);
-    if (before < 2 && this.deathAge >= 2) this.emit({ type: "destroyed" });
+    if (this.deathCause === "shark") {
+      // Into the mouth and gone; the shark carries on and dives.
+      if (this.shark.mode !== "idle") stepShark(this.shark, this.state, dt);
+      const pull = 1 - Math.exp(-dt * 10);
+      this.state.x += (this.shark.x - this.state.x) * pull;
+      this.state.z += (this.shark.z - this.state.z) * pull;
+      this.sink = Math.min(4, Math.max(0, this.deathAge - 0.2) * 3);
+    } else {
+      const k = this.kraken;
+      const pull = 1 - Math.exp(-dt * 1.6);
+      this.state.x += (k.x - this.state.x) * pull;
+      this.state.z += (k.z - this.state.z) * pull;
+      this.state.r += (2.5 - this.state.r) * pull;
+      this.state.psi = wrapAngle(this.state.psi + this.state.r * dt);
+      this.sink = Math.min(3, Math.max(0, this.deathAge - 0.4) * 1.6);
+    }
+    const reportAt = this.deathCause === "shark" ? 2.4 : 2;
+    if (before < reportAt && this.deathAge >= reportAt) this.emit({ type: "destroyed", cause: this.deathCause });
   }
 
   private updateTrail(dt: number) {
@@ -1957,6 +2129,68 @@ export class World {
     });
   }
 
+  private updateShark(t: number, dt: number) {
+    const sh = this.shark;
+    const v = this.sharkVis;
+    if (sh.mode === "idle") {
+      v.root.visible = false;
+      this.sharkY = -6;
+      return;
+    }
+    v.root.visible = true;
+    v.root.position.set(sh.x, 0, sh.z);
+    v.root.rotation.y = sh.psi;
+
+    // Hunting it's a fin slicing the water; lunging it bursts out, nose up
+    // and jaws wide; then it snaps shut and arcs back under.
+    let y = -2.3;
+    let pitch = 0;
+    let jaw = 0;
+    let rate = 3;
+    if (sh.mode === "lunge") {
+      y = 0.5;
+      pitch = -0.42;
+      jaw = 0.85;
+      rate = 7;
+    } else if (sh.mode === "swallow") {
+      const early = sh.t < 0.5;
+      jaw = sh.t < 0.3 ? 0.85 * (1 - sh.t / 0.3) : 0;
+      y = early ? 0.5 : -9;
+      pitch = early ? -0.2 : 0.6;
+      rate = early ? 7 : 1.6;
+      if (sh.t - dt < 0.6 && sh.t >= 0.6) this.splash(sh.x, sh.z, 50, 2.5);
+    } else if (sh.mode === "leave") {
+      y = -7;
+      pitch = 0.25;
+      rate = 1.2;
+    }
+    const k = 1 - Math.exp(-dt * rate);
+    this.sharkY += (y - this.sharkY) * k;
+    this.sharkPitch += (pitch - this.sharkPitch) * k;
+    this.sharkJaw += (jaw - this.sharkJaw) * (1 - Math.exp(-dt * 12));
+    v.pitch.position.y = this.sharkY + waveHeight(sh.x, sh.z, t) * 0.5;
+    v.pitch.rotation.x = this.sharkPitch;
+    v.pitch.rotation.z = Math.sin(t * 2.6) * 0.05;
+    v.jaw.rotation.x = this.sharkJaw;
+    v.tail.rotation.y = Math.sin(t * (5 + sh.speed * 0.25)) * 0.4;
+
+    // Spray peeling off the fin as it charges.
+    if (sh.mode === "hunt") {
+      this.sharkSpray += 70 * dt;
+      const fx = Math.sin(sh.psi);
+      const fz = Math.cos(sh.psi);
+      while (this.sharkSpray >= 1) {
+        this.sharkSpray -= 1;
+        const back = 4.6 + Math.random() * 2;
+        const side = (Math.random() - 0.5) * 0.6;
+        const px = sh.x - fx * back + fz * side;
+        const pz = sh.z - fz * back - fx * side;
+        const out = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.random() * 1.5);
+        this.spawnFroth(px, waveHeight(px, pz, t) + 0.05, pz, fz * out - fx * 2, 0.5 + Math.random() * 1.2, -fx * out - fz * 2, 0.6 + Math.random() * 0.5);
+      }
+    }
+  }
+
   private updateSecret(t: number, dt: number) {
     const chest = this.chest;
     if (chest.root.visible) {
@@ -2084,6 +2318,7 @@ export class World {
     this.updateCables(dt);
     this.updateBuoys(t);
     this.updateSecret(t, dt);
+    this.updateShark(t, dt);
     this.updateCamera(dt);
     this.updateDetections();
 

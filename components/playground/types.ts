@@ -29,6 +29,9 @@ export interface TeleopInput {
   down: boolean;
   left: boolean;
   right: boolean;
+  // Analog stick (touch joystick), each -1..1: x is right, y is forward.
+  stickX?: number;
+  stickY?: number;
 }
 
 export type WireKind = "power" | "signal";
@@ -76,6 +79,9 @@ export interface Telemetry {
   // The mystery pinger sweeps (chirps) instead of holding one tone.
   pingChirp: boolean;
   ghost: boolean;
+  // Distance to the edge of the survey area (negative outside it).
+  edge: number;
+  shark: { x: number; z: number; dist: number } | null;
   // Strength of the mystery pinger heard faintly during the mission.
   secretPing: number;
   secret: SecretTelemetry | null;
@@ -97,5 +103,5 @@ export type WorldEvent =
   | { type: "station"; index: number }
   | { type: "complete"; stats: MissionStats }
   | { type: "treasure" }
-  | { type: "destroyed" }
+  | { type: "destroyed"; cause: "kraken" | "shark" }
   | { type: "log"; text: string; level?: "info" | "ok" | "warn" };

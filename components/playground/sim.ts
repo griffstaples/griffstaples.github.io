@@ -184,10 +184,14 @@ const bangBangCommand = (s: BoatState, leg: Leg): Command => {
   return { surge: dist < 5 ? 0.45 : 0.8, yaw };
 };
 
-export const teleopCommand = (input: TeleopInput): Command => ({
-  surge: (input.up ? 1 : 0) - (input.down ? 0.7 : 0),
-  yaw: (input.left ? 1 : 0) - (input.right ? 1 : 0),
-});
+export const teleopCommand = (input: TeleopInput): Command => {
+  const sy = input.stickY ?? 0;
+  const sx = input.stickX ?? 0;
+  return {
+    surge: clamp((input.up ? 1 : 0) - (input.down ? 0.7 : 0) + (sy < 0 ? sy * 0.7 : sy), -0.7, 1),
+    yaw: clamp((input.left ? 1 : 0) - (input.right ? 1 : 0) - sx, -1, 1),
+  };
+};
 
 export const autoCommand = (
   s: BoatState,
