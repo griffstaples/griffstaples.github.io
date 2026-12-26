@@ -31,7 +31,7 @@ export interface LogLine {
 
 // ───────────────────────── Shared chrome ─────────────────────────
 
-export const StepPanel = styled(Panel)<{ $wide?: boolean }>`
+export const StepPanel = styled(Panel)<{ $wide?: boolean; $fullOnNarrow?: boolean }>`
   position: absolute;
   z-index: 5;
   left: 8px;
@@ -41,6 +41,23 @@ export const StepPanel = styled(Panel)<{ $wide?: boolean }>`
   overflow-y: auto;
   padding: 18px 16px 16px;
   animation: ${fadeUp} 0.45s ease both;
+
+  ${(p) =>
+    p.$fullOnNarrow &&
+    css`
+      @media (max-width: ${Breakpoints.medium}) {
+        /* Phones: the wiring board needs the whole screen (and sits over
+           the top bar; Back returns to the start). */
+        z-index: 8;
+        inset: 0;
+        max-height: none;
+        border-radius: 0;
+        border: none;
+        padding-top: 14px;
+        display: flex;
+        flex-direction: column;
+      }
+    `}
 
   @media (min-width: ${Breakpoints.medium}) {
     left: 24px;
@@ -226,6 +243,92 @@ const Progress = styled.div`
 
 // ───────────────────────── Step 1: wiring ─────────────────────────
 
+// On phones the board grows to fill whatever the header and footer leave,
+// scaled to fit, so every port is on screen at once and a wire can be
+// dragged end to end without scrolling.
+const BoardArea = styled.div`
+  @media (max-width: ${Breakpoints.medium}) {
+    flex: 1 1 0;
+    min-height: 360px;
+
+    & > div {
+      height: 100%;
+    }
+    & svg {
+      height: 100%;
+      max-height: none;
+    }
+  }
+`;
+
+const WideOnly = styled.span`
+  @media (max-width: ${Breakpoints.medium}) {
+    display: none;
+  }
+`;
+
+const NarrowOnly = styled.span`
+  display: none;
+
+  @media (max-width: ${Breakpoints.medium}) {
+    display: inline;
+  }
+`;
+
+const HideOnPhone = styled.div`
+  @media (max-width: ${Breakpoints.medium}) {
+    display: none;
+  }
+`;
+
+const BuildColumns = styled(Columns)`
+  @media (max-width: ${Breakpoints.medium}) {
+    margin-top: 8px;
+
+    ${SubLabel} {
+      display: none;
+    }
+    ${Console} {
+      height: 52px;
+      padding: 7px 10px;
+      font-size: 11px;
+    }
+  }
+`;
+
+const BuildLede = styled(Lede)`
+  @media (max-width: ${Breakpoints.medium}) {
+    margin-top: 8px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+`;
+
+const BuildFooter = styled(Footer)`
+  @media (max-width: ${Breakpoints.medium}) {
+    margin-top: 10px;
+    padding-top: 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+
+    ${Row} {
+      gap: 6px;
+      flex-wrap: nowrap;
+    }
+    button {
+      padding: 9px 10px;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+  }
+`;
+
+const PhoneHidden = styled.div`
+  @media (max-width: ${Breakpoints.medium}) {
+    display: none;
+  }
+`;
+
 interface BuildStepProps {
   connected: Set<string>;
   log: LogLine[];
@@ -255,27 +358,36 @@ export const BuildStep: React.FC<BuildStepProps> = ({
   const activeHint = hint && !connected.has(connectionKey(hint.a, hint.b)) ? hint : null;
 
   return (
-    <StepPanel $wide>
+    <StepPanel $wide $fullOnNarrow>
       <Kicker>Step 01 / 03 · Wire it up</Kicker>
-      <Title>Build the robot</Title>
-      <Lede>
-        A small autonomous survey boat, close to the ones I build. Drag (or
-        tap) from port to port to run a wire. Get one wrong and you&apos;ll
-        find out why.
-      </Lede>
-      <Legend>
-        <span style={{ "--c": POWER_COLOUR } as React.CSSProperties}>power</span>
-        <span style={{ "--c": Colours.NeonBlue } as React.CSSProperties}>signal / data</span>
-      </Legend>
-      <WiringBoard
-        connected={connected}
-        hint={activeHint}
-        onConnect={onConnect}
-        onMistake={onMistake}
-        onHover={onHover}
-      />
-      <Columns>
-        <div>
+      <PhoneHidden>
+        <Title>Build the robot</Title>
+      </PhoneHidden>
+      <BuildLede>
+        <WideOnly>
+          A small autonomous survey boat, close to the ones I build. Drag (or
+          tap) from port to port to run a wire. Get one wrong and you&apos;ll
+          find out why.
+        </WideOnly>
+        <NarrowOnly>Tap one port, then another, to run a wire. Orange is power, blue is signal.</NarrowOnly>
+      </BuildLede>
+      <PhoneHidden>
+        <Legend>
+          <span style={{ "--c": POWER_COLOUR } as React.CSSProperties}>power</span>
+          <span style={{ "--c": Colours.NeonBlue } as React.CSSProperties}>signal / data</span>
+        </Legend>
+      </PhoneHidden>
+      <BoardArea>
+        <WiringBoard
+          connected={connected}
+          hint={activeHint}
+          onConnect={onConnect}
+          onMistake={onMistake}
+          onHover={onHover}
+        />
+      </BoardArea>
+      <BuildColumns>
+        <HideOnPhone>
           <SubLabel>Objectives</SubLabel>
           <GoalList>
             {GOALS.map((g) => {
@@ -288,36 +400,38 @@ export const BuildStep: React.FC<BuildStepProps> = ({
               );
             })}
           </GoalList>
-        </div>
+        </HideOnPhone>
         <div>
           <SubLabel>System log</SubLabel>
           <LogConsole lines={log} />
         </div>
-      </Columns>
-      <Footer>
+      </BuildColumns>
+      <BuildFooter>
         <Row>
-          <GhostButton type="button" onClick={onBack}>
-            ← Back
+          <GhostButton type="button" onClick={onBack} aria-label="Back">
+            ←<WideOnly> Back</WideOnly>
           </GhostButton>
           <SmallButton type="button" disabled={done} onClick={() => setHint(missing[0] ?? null)}>
             Hint
           </SmallButton>
           <SmallButton type="button" disabled={done} onClick={onAutoWire}>
-            Auto-wire it for me
+            Auto-wire<WideOnly> it for me</WideOnly>
           </SmallButton>
-          <SmallButton type="button" disabled={connected.size === 0} onClick={onReset}>
-            Reset
+          <SmallButton type="button" disabled={connected.size === 0} onClick={onReset} aria-label="Reset">
+            <WideOnly>Reset</WideOnly>
+            <NarrowOnly>↺</NarrowOnly>
           </SmallButton>
         </Row>
         <Row>
           <Progress>
-            <b>{CONNECTIONS.length - missing.length}</b>/{CONNECTIONS.length} wires
+            <b>{CONNECTIONS.length - missing.length}</b>/{CONNECTIONS.length}
+            <WideOnly> wires</WideOnly>
           </Progress>
           <PrimaryButton type="button" disabled={!done} onClick={onNext}>
-            Next: pick a controller →
+            Next<WideOnly>: pick a controller</WideOnly> →
           </PrimaryButton>
         </Row>
-      </Footer>
+      </BuildFooter>
     </StepPanel>
   );
 };

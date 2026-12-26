@@ -51,6 +51,13 @@ const Svg = styled.svg<{ $portrait: boolean }>`
   user-select: none;
   -webkit-user-select: none;
 
+  @media (max-width: ${Breakpoints.medium}) {
+    /* Touch: browsers ignore touch-action on SVG children, so without this
+       a drag from a port turns into a page scroll and the wire is cancelled.
+       The board fits the screen on phones, so nothing needs to pan here. */
+    touch-action: none;
+  }
+
   .port {
     cursor: crosshair;
     touch-action: none;
