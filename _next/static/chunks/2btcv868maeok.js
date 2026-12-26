@@ -482,9 +482,7 @@
   width: 238px;
 
   @media (max-width: ${h.f.medium}) {
-    top: 60px;
-    left: 8px;
-    width: 170px;
+    display: none;
   }
 `,aD=f.U.div.withConfig({displayName:"RunHud__RightColumn",componentId:"sc-272e3ed8-3"})`
   position: absolute;
@@ -492,8 +490,7 @@
   right: 12px;
 
   @media (max-width: ${h.f.medium}) {
-    top: 60px;
-    right: 8px;
+    display: none;
   }
 `,aE=f.U.div.withConfig({displayName:"RunHud__BottomRight",componentId:"sc-272e3ed8-4"})`
   position: absolute;
@@ -826,23 +823,41 @@
   @media ${bn} {
     display: none;
   }
-`,bp=f.U.div.withConfig({displayName:"RunHud__StickOnly",componentId:"sc-272e3ed8-36"})`
+`,bp=f.U.div.withConfig({displayName:"RunHud__StickZone",componentId:"sc-272e3ed8-36"})`
   display: none;
 
   @media ${bn} {
     display: block;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 46%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
-`,bq=f.U.div.withConfig({displayName:"RunHud__StickBase",componentId:"sc-272e3ed8-37"})`
-  position: relative;
+`,bq=f.U.div.withConfig({displayName:"RunHud__StickHint",componentId:"sc-272e3ed8-37"})`
+  position: absolute;
+  left: 50%;
+  bottom: ${202}px;
+  transform: translateX(-50%);
+  font-family: ${A};
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: ${g.f.TextDim};
+  white-space: nowrap;
+  pointer-events: none;
+`,br=f.U.div.withConfig({displayName:"RunHud__StickBase",componentId:"sc-272e3ed8-38"})`
+  position: absolute;
+  pointer-events: none;
   width: ${124}px;
   height: ${124}px;
   border-radius: 50%;
   border: 1px solid ${a=>a.$on?g.f.NeonBlue:"rgba(255,255,255,0.25)"};
   background: radial-gradient(circle, rgba(0, 239, 255, 0.08) 0%, rgba(10, 16, 18, 0.7) 70%);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+  opacity: ${a=>a.$on?1:.7};
 
   &::before,
   &::after {
@@ -862,7 +877,7 @@
     right: 14px;
     height: 1px;
   }
-`,br=f.U.div.withConfig({displayName:"RunHud__StickKnob",componentId:"sc-272e3ed8-38"})`
+`,bs=f.U.div.withConfig({displayName:"RunHud__StickKnob",componentId:"sc-272e3ed8-39"})`
   position: absolute;
   z-index: 1;
   left: ${36}px;
@@ -874,14 +889,14 @@
   background: ${a=>a.$on?"rgba(0, 239, 255, 0.45)":"rgba(0, 239, 255, 0.2)"};
   box-shadow: 0 0 14px rgba(0, 239, 255, 0.35);
   pointer-events: none;
-`,bs=({onChange:a})=>{let c=(0,d.useRef)(null),[e,f]=(0,d.useState)(null),g=b=>{let d=c.current?.getBoundingClientRect();if(!d)return;let e=b.clientX-(d.left+d.width/2),g=b.clientY-(d.top+d.height/2),h=Math.hypot(e,g);h>49&&(e*=49/h,g*=49/h),f({x:e,y:g});let i=a=>{let b=Math.max(0,(Math.abs(a)-.12)/.88);return Math.sign(a)*Math.pow(b,1.4)};a({up:!1,down:!1,left:!1,right:!1,stickX:i(e/49),stickY:i(-g/49)})},h=()=>{f(null),a({up:!1,down:!1,left:!1,right:!1})};return(0,b.jsx)(bq,{ref:c,$on:!!e,role:"application","aria-label":"Drive joystick: push up to go forward, sideways to turn",onPointerDown:a=>{a.preventDefault(),a.currentTarget.setPointerCapture(a.pointerId),g(a)},onPointerMove:a=>e&&g(a),onPointerUp:h,onPointerCancel:h,onLostPointerCapture:h,onContextMenu:a=>a.preventDefault(),children:(0,b.jsx)(br,{$on:!!e,style:e?{transform:`translate(${e.x}px, ${e.y}px)`}:void 0})})},bt=f.U.div.withConfig({displayName:"RunHud__Hint",componentId:"sc-272e3ed8-39"})`
+`,bt={up:!1,down:!1,left:!1,right:!1,brake:!0},bu=({onChange:a})=>{let c=(0,d.useRef)(null),e=(0,d.useRef)(null),f=(0,d.useRef)({x:0,y:0}),[g,h]=(0,d.useState)(null),i=(0,d.useRef)(a);(0,d.useEffect)(()=>{i.current=a},[a]),(0,d.useEffect)(()=>()=>i.current(bt),[]);let j=a=>{let b=c.current?.getBoundingClientRect();return{x:a.clientX-(b?.left??0),y:a.clientY-(b?.top??0)}},k=b=>{var c,d;let e,g=b.x-f.current.x,i=b.y-f.current.y,j=Math.hypot(g,i);if(j>49){let a=1-49/j;f.current={x:f.current.x+g*a,y:f.current.y+i*a},g*=1-a,i*=1-a}h({ox:f.current.x,oy:f.current.y,kx:g,ky:i}),c=g,d=i,a({up:!1,down:!1,left:!1,right:!1,stickX:(e=a=>Math.sign(a)*Math.max(0,(Math.abs(a)-.1)/.9))(c/49),stickY:e(-d/49)})},l=b=>{b.pointerId===e.current&&(e.current=null,h(null),a(bt))};return(0,b.jsxs)(bp,{ref:c,role:"application","aria-label":"Drive joystick: touch and drag up to go forward, sideways to turn, let go to stop",onPointerDown:a=>{null===e.current&&(a.preventDefault(),e.current=a.pointerId,a.currentTarget.setPointerCapture(a.pointerId),f.current=j(a),k(f.current))},onPointerMove:a=>{a.pointerId===e.current&&k(j(a))},onPointerUp:l,onPointerCancel:l,onLostPointerCapture:l,onContextMenu:a=>a.preventDefault(),children:[!g&&(0,b.jsx)(bq,{children:"DRAG TO DRIVE · LET GO TO STOP"}),(0,b.jsx)(br,{$on:!!g,style:g?{left:g.ox-62,top:g.oy-62}:{left:"calc(50% - 62px)",bottom:70},children:(0,b.jsx)(bs,{$on:!!g,style:g?{transform:`translate(${g.kx}px, ${g.ky}px)`}:void 0})})]})},bv=f.U.div.withConfig({displayName:"RunHud__Hint",componentId:"sc-272e3ed8-40"})`
   font-family: ${A};
   font-size: 11px;
   color: ${g.f.TextMuted};
   background: rgba(10, 16, 18, 0.7);
   padding: 5px 10px;
   border-radius: 4px;
-`,bu=({input:a,onChange:c})=>{let d=b=>({onPointerDown:d=>{d.target.setPointerCapture(d.pointerId),c({...a,[b]:!0})},onPointerUp:()=>c({...a,[b]:!1}),onPointerCancel:()=>c({...a,[b]:!1}),onContextMenu:a=>a.preventDefault()});return(0,b.jsxs)(bl,{"aria-label":"Drive controls",children:[(0,b.jsx)("span",{}),(0,b.jsx)(bm,{type:"button","aria-label":"Forward",$on:a.up,...d("up"),children:"▲"}),(0,b.jsx)("span",{}),(0,b.jsx)(bm,{type:"button","aria-label":"Turn left",$on:a.left,...d("left"),children:"◀"}),(0,b.jsx)(bm,{type:"button","aria-label":"Reverse",$on:a.down,...d("down"),children:"▼"}),(0,b.jsx)(bm,{type:"button","aria-label":"Turn right",$on:a.right,...d("right"),children:"▶"})]})},bv=f.U.div.withConfig({displayName:"RunHud__Alarm",componentId:"sc-272e3ed8-40"})`
+`,bw=({input:a,onChange:c})=>{let d=b=>({onPointerDown:d=>{d.target.setPointerCapture(d.pointerId),c({...a,[b]:!0})},onPointerUp:()=>c({...a,[b]:!1}),onPointerCancel:()=>c({...a,[b]:!1}),onContextMenu:a=>a.preventDefault()});return(0,b.jsxs)(bl,{"aria-label":"Drive controls",children:[(0,b.jsx)("span",{}),(0,b.jsx)(bm,{type:"button","aria-label":"Forward",$on:a.up,...d("up"),children:"▲"}),(0,b.jsx)("span",{}),(0,b.jsx)(bm,{type:"button","aria-label":"Turn left",$on:a.left,...d("left"),children:"◀"}),(0,b.jsx)(bm,{type:"button","aria-label":"Reverse",$on:a.down,...d("down"),children:"▼"}),(0,b.jsx)(bm,{type:"button","aria-label":"Turn right",$on:a.right,...d("right"),children:"▶"})]})},bx=f.U.div.withConfig({displayName:"RunHud__Alarm",componentId:"sc-272e3ed8-41"})`
   position: absolute;
   top: 64px;
   left: 50%;
@@ -901,10 +916,11 @@
     animation: none;
   }
   @media (max-width: ${h.f.medium}) {
-    top: auto;
-    bottom: 210px;
+    top: 58px;
+    font-size: 11px;
+    padding: 5px 10px;
   }
-`,bw=a=>`${Math.floor(a/60)}:${String(Math.floor(a%60)).padStart(2,"0")}`,bx=(0,f.U)(E).withConfig({displayName:"RunHud__Debrief",componentId:"sc-272e3ed8-41"})`
+`,by=a=>`${Math.floor(a/60)}:${String(Math.floor(a%60)).padStart(2,"0")}`,bz=(0,f.U)(E).withConfig({displayName:"RunHud__Debrief",componentId:"sc-272e3ed8-42"})`
   position: absolute;
   z-index: 6;
   left: 50%;
@@ -915,7 +931,7 @@
   overflow-y: auto;
   padding: 26px 24px 22px;
   margin-top: 24px;
-`,by=f.U.div.withConfig({displayName:"RunHud__StatGrid",componentId:"sc-272e3ed8-42"})`
+`,bA=f.U.div.withConfig({displayName:"RunHud__StatGrid",componentId:"sc-272e3ed8-43"})`
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 1px;
@@ -944,7 +960,7 @@
     font-size: 10.5px;
     color: ${g.f.TextDim};
   }
-`,bz=f.U.ol.withConfig({displayName:"RunHud__DebriefList",componentId:"sc-272e3ed8-43"})`
+`,bB=f.U.ol.withConfig({displayName:"RunHud__DebriefList",componentId:"sc-272e3ed8-44"})`
   margin: 0 0 20px;
   padding: 0;
   list-style: none;
@@ -967,11 +983,11 @@
   a:hover {
     color: ${g.f.NeonBlue};
   }
-`,bA=f.U.div.withConfig({displayName:"RunHud__DebriefActions",componentId:"sc-272e3ed8-44"})`
+`,bC=f.U.div.withConfig({displayName:"RunHud__DebriefActions",componentId:"sc-272e3ed8-45"})`
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
-`,bB=f.U.div.withConfig({displayName:"RunHud__Mystery",componentId:"sc-272e3ed8-45"})`
+`,bD=f.U.div.withConfig({displayName:"RunHud__Mystery",componentId:"sc-272e3ed8-46"})`
   display: flex;
   gap: 14px;
   align-items: center;
@@ -989,7 +1005,7 @@
   & > div {
     flex: 1 1 260px;
   }
-`,bC=f.U.div.withConfig({displayName:"RunHud__MysteryLabel",componentId:"sc-272e3ed8-46"})`
+`,bE=f.U.div.withConfig({displayName:"RunHud__MysteryLabel",componentId:"sc-272e3ed8-47"})`
   display: flex;
   align-items: center;
   gap: 8px;
@@ -999,18 +1015,18 @@
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: ${g.f.NeonBlue};
-`,bD=f.U.span.withConfig({displayName:"RunHud__Blip",componentId:"sc-272e3ed8-47"})`
+`,bF=f.U.span.withConfig({displayName:"RunHud__Blip",componentId:"sc-272e3ed8-48"})`
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: ${g.f.NeonBlue};
   box-shadow: 0 0 8px ${g.f.NeonBlue};
   animation: ${aU} 1.1s ease-in-out infinite;
-`,bE=({stations:a,stats:c,smoke:d,onReplay:f,onInvestigate:g,treasureFound:h})=>{let i;return(0,b.jsxs)(bx,{role:"dialog","aria-label":"Mission complete",children:[(0,b.jsxs)(F,{children:["Mission complete · ",(i=c.controller,t.find(a=>a.id===i)?.name??i)]}),(0,b.jsx)("h2",{style:{margin:"8px 0 0",fontSize:26,color:"#fff"},children:"That's the tour."}),(0,b.jsxs)(by,{children:[(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:bw(c.elapsed)}),(0,b.jsx)("span",{children:"mission time"})]}),(0,b.jsxs)("div",{children:[(0,b.jsxs)("b",{children:[c.distance.toFixed(0)," m"]}),(0,b.jsx)("span",{children:"distance"})]}),(0,b.jsxs)("div",{children:[(0,b.jsxs)("b",{children:[c.battery.toFixed(0),"%"]}),(0,b.jsx)("span",{children:"battery left"})]}),(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:d}),(0,b.jsx)("span",{children:"magic smoke events"})]})]}),(0,b.jsxs)(bB,{$found:h,children:[h?(0,b.jsxs)("div",{children:[(0,b.jsx)(bC,{style:{color:bg},children:"★ Easter egg found"}),"Mention Big Griff when you get in touch."]}):(0,b.jsxs)("div",{children:[(0,b.jsxs)(bC,{children:[(0,b.jsx)(bD,{})," Unlisted pinger · ",ay.W," kHz"]}),"Something off the chart is chirping."]}),(0,b.jsx)(K,{type:"button",onClick:g,children:h?"Back out":"Investigate →"})]}),(0,b.jsx)(bz,{children:a.map(a=>(0,b.jsxs)("li",{children:[(0,b.jsx)("span",{children:"✓"}),(0,b.jsx)(e.default,{href:`/projects/${a.slug}`,children:a.title})]},a.slug))}),(0,b.jsxs)(bA,{children:[(0,b.jsx)(H,{as:"a",href:u,children:"See everything →"}),(0,b.jsx)(J,{href:"/GriffinStaples_Resume.pdf",target:"_blank",children:"Résumé"}),(0,b.jsx)(J,{href:v,target:"_blank",rel:"noopener noreferrer",children:"LinkedIn"}),(0,b.jsx)(J,{as:"button",type:"button",onClick:f,children:"↻ Try another controller"})]})]})},bF=({world:a,stations:c,config:e,onConfigChange:f,camMode:h,onCamMode:i,log:j,teleop:k,onTeleop:l,activeStation:m,onContinue:n,explore:o,treasureOpen:p,onCloseTreasure:q,onDebrief:r})=>{let[s,u]=(0,d.useState)(()=>a.getTelemetry()),[v,w]=(0,d.useState)(()=>o||aX(a.getTelemetry())),x=(0,d.useRef)(null);(0,d.useEffect)(()=>{let b=window.setInterval(()=>{let b=a.getTelemetry();u(b),aX(b)&&w(!0)},100);return()=>window.clearInterval(b)},[a]),(0,d.useEffect)(()=>(a.setPipElement(x.current),()=>a.setPipElement(null)),[a]);let y=c.length,z=s.visited.filter(Boolean).length,A="teleop"===e.id,D=(-(180*s.psi)/Math.PI%360+360)%360,E=A?-1:Math.min(s.targetIndex,y-1),F=Math.round(24*s.pingStrength),G=s.secret,H=G?.kraken,I=H?.mode==="chase"||H?.mode==="alert",J=s.shark?`⚠ SOMETHING HUGE \xb7 ${s.shark.dist.toFixed(0)} m`:s.edge<0?"⚠ OUTSIDE SURVEY AREA":I&&H?`⚠ LARGE CONTACT \xb7 ${H.dist.toFixed(0)} m`:s.edge<az.R?"⚠ LEAVING SURVEY AREA":null,L=!!H&&"dive"!==H.mode&&H.dist<36;return(0,b.jsxs)(aA,{children:[J&&(0,b.jsx)(bv,{role:"status",children:J}),(0,b.jsxs)(aC,{children:[(0,b.jsx)(aH,{children:o?(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsxs)("span",{children:["Uncharted · ",ay.W," kHz"]}),(0,b.jsx)("span",{style:{color:G?.found?bg:g.f.NeonBlue},children:G?.found?"FOUND":"?"})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"signal"}),(0,b.jsxs)("b",{children:[F," dB"]})]}),(0,b.jsx)(aK,{children:(0,b.jsx)(aL,{$c:g.f.NeonBlue,style:{left:0,width:`${100*s.pingStrength}%`}})}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"sonar"}),(0,b.jsx)("b",{style:{color:L?B:void 0},children:L&&H?`contact ${H.dist.toFixed(0)} m`:"clear"})]})]}):(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Mission"}),(0,b.jsxs)("span",{style:{color:g.f.NeonBlue},children:[z,"/",y]})]}),(0,b.jsx)(aH,{children:(0,b.jsx)(aN,{children:c.map((a,c)=>{let d=s.visited[c]?"done":A||c===s.targetIndex?"active":"todo";return(0,b.jsxs)(aO,{$state:d,children:[(0,b.jsx)("span",{children:s.visited[c]?"✓":"active"===d?"›":"·"}),(0,b.jsx)("span",{children:a.shortTitle})]},a.slug)})})}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:A?"nearest":"next wp"}),(0,b.jsxs)("b",{children:[s.distToTarget.toFixed(1)," m"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"time"}),(0,b.jsx)("b",{children:bw(s.elapsed)})]})]})}),(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Telemetry"}),(0,b.jsx)("span",{style:{color:s.ghost?g.f.NeonBlue:void 0},children:s.ghost?"GHOST":s.holding?"HOLD":A?"MANUAL":"AUTO"})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"speed"}),(0,b.jsxs)("b",{children:[s.u.toFixed(2)," m/s"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"heading"}),(0,b.jsxs)("b",{children:[D.toFixed(0).padStart(3,"0"),"°"]})]}),(0,b.jsxs)(aH,{children:[!A&&(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"cross-track"}),(0,b.jsxs)("b",{children:[s.xte.toFixed(2)," m"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"thrust L"}),(0,b.jsxs)("b",{children:[Math.round(100*s.tl),"%"]})]}),(0,b.jsx)(aM,{value:s.tl}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"thrust R"}),(0,b.jsxs)("b",{children:[Math.round(100*s.tr),"%"]})]}),(0,b.jsx)(aM,{value:s.tr})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"battery"}),(0,b.jsxs)("b",{children:[s.battery.toFixed(0),"%"]})]}),(0,b.jsx)(aK,{children:(0,b.jsx)(aL,{$c:s.battery>25?C:B,style:{left:0,width:`${s.battery}%`}})})]}),!o&&(0,b.jsx)(aH,{children:(0,b.jsxs)(aB,{children:[(0,b.jsx)(aI,{children:(0,b.jsx)("span",{children:"Controller · live swap"})}),(0,b.jsx)(aP,{children:t.map(a=>(0,b.jsx)(K,{type:"button",$active:e.id===a.id,onClick:()=>{var b;let c;b=a.id,c=aw[0],f("pid"===b&&"pid"!==e.id?{id:b,kp:c.kp,kd:c.kd}:{...e,id:b})},children:"bangbang"===a.id?"bang-bang":"pursuit"===a.id?"pursuit":"pid"===a.id?"PID":"manual"},a.id))})]})})]}),(0,b.jsx)(aD,{children:(0,b.jsx)(aY,{t:s,stations:c,showPath:!A,wide:v||o})}),(0,b.jsxs)(aE,{children:[(0,b.jsxs)(a4,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"CAM0 · bow"}),(0,b.jsx)("span",{children:s.detections.length?`${s.detections.length} det`:"no det"})]}),(0,b.jsxs)(a3,{ref:x,children:[(0,b.jsx)(a6,{}),s.detections.map(a=>(0,b.jsx)(a5,{style:{left:`${100*a.x}%`,top:`${100*a.y}%`,width:`${100*a.w}%`,height:`${100*a.h}%`},children:(0,b.jsxs)("span",{children:[a.label," ",a.conf.toFixed(2)]})},a.label))]})]}),(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Hydrophone · 0–48 kHz"}),(0,b.jsx)("span",{style:{color:s.pingStrength>.05?g.f.NeonBlue:void 0},children:s.pingStrength>.05?`${F} dB SNR`:"listening"})]}),(0,b.jsx)(a2,{world:a}),(0,b.jsxs)(aJ,{style:{marginTop:6},children:[(0,b.jsx)("span",{children:"pinger brg"}),(0,b.jsx)("b",{children:s.pingStrength>.05?`${s.pingBearing>=0?"+":""}${s.pingBearing.toFixed(0)}\xb0 rel`:"—"})]})]})]}),(0,b.jsx)(aF,{children:(0,b.jsx)(ae,{lines:j.slice(-30),style:{height:104}})}),null===m&&!p&&(0,b.jsxs)(aG,{children:[A&&(0,b.jsx)(bo,{children:(0,b.jsx)(bu,{input:k,onChange:l})}),A&&(0,b.jsx)(bp,{children:(0,b.jsx)(bs,{onChange:l})}),A&&(0,b.jsx)(aH,{children:(0,b.jsx)(bt,{children:"WASD / arrows · C camera"})}),(0,b.jsxs)(aP,{style:{flexWrap:"nowrap"},children:[(0,b.jsxs)(K,{type:"button",onClick:()=>i("chase"===h?"overview":"chase"),children:["cam: ",h]}),o&&(0,b.jsx)(K,{type:"button",onClick:r,children:"← debrief"})]}),!A&&E>=0&&(0,b.jsx)(aH,{children:(0,b.jsxs)(bt,{children:["→ ",c[E].shortTitle]})})]}),null!==m&&(0,b.jsx)(bf,{station:c[m],index:m,total:y,isLast:s.visited.filter((a,b)=>a||b===m).length===y,onContinue:n}),p&&(0,b.jsx)(bk,{onClose:q,closeLabel:o?"Keep exploring":"Back to the mission",onDebrief:o?r:void 0})]})},bG=(0,f.U)(bx).withConfig({displayName:"RunHud__LostPanel",componentId:"sc-272e3ed8-48"})`
+`,bG=({stations:a,stats:c,smoke:d,onReplay:f,onInvestigate:g,treasureFound:h})=>{let i;return(0,b.jsxs)(bz,{role:"dialog","aria-label":"Mission complete",children:[(0,b.jsxs)(F,{children:["Mission complete · ",(i=c.controller,t.find(a=>a.id===i)?.name??i)]}),(0,b.jsx)("h2",{style:{margin:"8px 0 0",fontSize:26,color:"#fff"},children:"That's the tour."}),(0,b.jsxs)(bA,{children:[(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:by(c.elapsed)}),(0,b.jsx)("span",{children:"mission time"})]}),(0,b.jsxs)("div",{children:[(0,b.jsxs)("b",{children:[c.distance.toFixed(0)," m"]}),(0,b.jsx)("span",{children:"distance"})]}),(0,b.jsxs)("div",{children:[(0,b.jsxs)("b",{children:[c.battery.toFixed(0),"%"]}),(0,b.jsx)("span",{children:"battery left"})]}),(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:d}),(0,b.jsx)("span",{children:"magic smoke events"})]})]}),(0,b.jsxs)(bD,{$found:h,children:[h?(0,b.jsxs)("div",{children:[(0,b.jsx)(bE,{style:{color:bg},children:"★ Easter egg found"}),"Mention Big Griff when you get in touch."]}):(0,b.jsxs)("div",{children:[(0,b.jsxs)(bE,{children:[(0,b.jsx)(bF,{})," Unlisted pinger · ",ay.W," kHz"]}),"Something off the chart is chirping."]}),(0,b.jsx)(K,{type:"button",onClick:g,children:h?"Back out":"Investigate →"})]}),(0,b.jsx)(bB,{children:a.map(a=>(0,b.jsxs)("li",{children:[(0,b.jsx)("span",{children:"✓"}),(0,b.jsx)(e.default,{href:`/projects/${a.slug}`,children:a.title})]},a.slug))}),(0,b.jsxs)(bC,{children:[(0,b.jsx)(H,{as:"a",href:u,children:"See everything →"}),(0,b.jsx)(J,{href:"/GriffinStaples_Resume.pdf",target:"_blank",children:"Résumé"}),(0,b.jsx)(J,{href:v,target:"_blank",rel:"noopener noreferrer",children:"LinkedIn"}),(0,b.jsx)(J,{as:"button",type:"button",onClick:f,children:"↻ Try another controller"})]})]})},bH=({world:a,stations:c,config:e,onConfigChange:f,camMode:h,onCamMode:i,log:j,teleop:k,onTeleop:l,activeStation:m,onContinue:n,explore:o,treasureOpen:p,onCloseTreasure:q,onDebrief:r})=>{let[s,u]=(0,d.useState)(()=>a.getTelemetry()),v=(a=>{let[b,c]=(0,d.useState)(!1);return(0,d.useEffect)(()=>{let b=window.matchMedia(a),d=()=>c(b.matches);return d(),b.addEventListener("change",d),()=>b.removeEventListener("change",d)},[a]),b})(bn),[w,x]=(0,d.useState)(()=>o||aX(a.getTelemetry())),y=(0,d.useRef)(null);(0,d.useEffect)(()=>{let b=window.setInterval(()=>{let b=a.getTelemetry();u(b),aX(b)&&x(!0)},100);return()=>window.clearInterval(b)},[a]),(0,d.useEffect)(()=>(a.setPipElement(y.current),()=>a.setPipElement(null)),[a]);let z=c.length,A=s.visited.filter(Boolean).length,D="teleop"===e.id,E=(-(180*s.psi)/Math.PI%360+360)%360,F=D?-1:Math.min(s.targetIndex,z-1),G=Math.round(24*s.pingStrength),H=s.secret,I=H?.kraken,J=I?.mode==="chase"||I?.mode==="alert",L=s.shark?`⚠ SOMETHING HUGE \xb7 ${s.shark.dist.toFixed(0)} m`:s.edge<0?"⚠ OUTSIDE SURVEY AREA":J&&I?`⚠ LARGE CONTACT \xb7 ${I.dist.toFixed(0)} m`:s.edge<az.R?"⚠ LEAVING SURVEY AREA":null,M=!!I&&"dive"!==I.mode&&I.dist<36;return(0,b.jsxs)(aA,{children:[L&&(0,b.jsx)(bx,{role:"status",children:L}),(0,b.jsxs)(aC,{children:[(0,b.jsx)(aH,{children:o?(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsxs)("span",{children:["Uncharted · ",ay.W," kHz"]}),(0,b.jsx)("span",{style:{color:H?.found?bg:g.f.NeonBlue},children:H?.found?"FOUND":"?"})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"signal"}),(0,b.jsxs)("b",{children:[G," dB"]})]}),(0,b.jsx)(aK,{children:(0,b.jsx)(aL,{$c:g.f.NeonBlue,style:{left:0,width:`${100*s.pingStrength}%`}})}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"sonar"}),(0,b.jsx)("b",{style:{color:M?B:void 0},children:M&&I?`contact ${I.dist.toFixed(0)} m`:"clear"})]})]}):(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Mission"}),(0,b.jsxs)("span",{style:{color:g.f.NeonBlue},children:[A,"/",z]})]}),(0,b.jsx)(aH,{children:(0,b.jsx)(aN,{children:c.map((a,c)=>{let d=s.visited[c]?"done":D||c===s.targetIndex?"active":"todo";return(0,b.jsxs)(aO,{$state:d,children:[(0,b.jsx)("span",{children:s.visited[c]?"✓":"active"===d?"›":"·"}),(0,b.jsx)("span",{children:a.shortTitle})]},a.slug)})})}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:D?"nearest":"next wp"}),(0,b.jsxs)("b",{children:[s.distToTarget.toFixed(1)," m"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"time"}),(0,b.jsx)("b",{children:by(s.elapsed)})]})]})}),(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Telemetry"}),(0,b.jsx)("span",{style:{color:s.ghost?g.f.NeonBlue:void 0},children:s.ghost?"GHOST":s.holding?"HOLD":D?"MANUAL":"AUTO"})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"speed"}),(0,b.jsxs)("b",{children:[s.u.toFixed(2)," m/s"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"heading"}),(0,b.jsxs)("b",{children:[E.toFixed(0).padStart(3,"0"),"°"]})]}),(0,b.jsxs)(aH,{children:[!D&&(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"cross-track"}),(0,b.jsxs)("b",{children:[s.xte.toFixed(2)," m"]})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"thrust L"}),(0,b.jsxs)("b",{children:[Math.round(100*s.tl),"%"]})]}),(0,b.jsx)(aM,{value:s.tl}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"thrust R"}),(0,b.jsxs)("b",{children:[Math.round(100*s.tr),"%"]})]}),(0,b.jsx)(aM,{value:s.tr})]}),(0,b.jsxs)(aJ,{children:[(0,b.jsx)("span",{children:"battery"}),(0,b.jsxs)("b",{children:[s.battery.toFixed(0),"%"]})]}),(0,b.jsx)(aK,{children:(0,b.jsx)(aL,{$c:s.battery>25?C:B,style:{left:0,width:`${s.battery}%`}})})]}),!o&&(0,b.jsx)(aH,{children:(0,b.jsxs)(aB,{children:[(0,b.jsx)(aI,{children:(0,b.jsx)("span",{children:"Controller · live swap"})}),(0,b.jsx)(aP,{children:t.map(a=>(0,b.jsx)(K,{type:"button",$active:e.id===a.id,onClick:()=>{var b;let c;b=a.id,c=aw[0],f("pid"===b&&"pid"!==e.id?{id:b,kp:c.kp,kd:c.kd}:{...e,id:b})},children:"bangbang"===a.id?"bang-bang":"pursuit"===a.id?"pursuit":"pid"===a.id?"PID":"manual"},a.id))})]})})]}),(0,b.jsx)(aD,{children:(0,b.jsx)(aY,{t:s,stations:c,showPath:!D,wide:w||o})}),(0,b.jsxs)(aE,{children:[(0,b.jsxs)(a4,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"CAM0 · bow"}),(0,b.jsx)("span",{children:s.detections.length?`${s.detections.length} det`:"no det"})]}),(0,b.jsxs)(a3,{ref:y,children:[(0,b.jsx)(a6,{}),s.detections.map(a=>(0,b.jsx)(a5,{style:{left:`${100*a.x}%`,top:`${100*a.y}%`,width:`${100*a.w}%`,height:`${100*a.h}%`},children:(0,b.jsxs)("span",{children:[a.label," ",a.conf.toFixed(2)]})},a.label))]})]}),(0,b.jsxs)(aB,{children:[(0,b.jsxs)(aI,{children:[(0,b.jsx)("span",{children:"Hydrophone · 0–48 kHz"}),(0,b.jsx)("span",{style:{color:s.pingStrength>.05?g.f.NeonBlue:void 0},children:s.pingStrength>.05?`${G} dB SNR`:"listening"})]}),(0,b.jsx)(a2,{world:a}),(0,b.jsxs)(aJ,{style:{marginTop:6},children:[(0,b.jsx)("span",{children:"pinger brg"}),(0,b.jsx)("b",{children:s.pingStrength>.05?`${s.pingBearing>=0?"+":""}${s.pingBearing.toFixed(0)}\xb0 rel`:"—"})]})]})]}),(0,b.jsx)(aF,{children:(0,b.jsx)(ae,{lines:j.slice(-30),style:{height:104}})}),null===m&&!p&&D&&v&&(0,b.jsx)(bu,{onChange:l}),null===m&&!p&&(0,b.jsxs)(aG,{children:[D&&(0,b.jsx)(bo,{children:(0,b.jsx)(bw,{input:k,onChange:l})}),D&&(0,b.jsx)(aH,{children:(0,b.jsx)(bv,{children:"WASD / arrows · C camera"})}),(0,b.jsxs)(aP,{style:{flexWrap:"nowrap"},children:[(0,b.jsxs)(K,{type:"button",onClick:()=>i("chase"===h?"overview":"chase"),children:["cam: ",h]}),o&&(0,b.jsx)(K,{type:"button",onClick:r,children:"← debrief"})]}),!D&&F>=0&&(0,b.jsx)(aH,{children:(0,b.jsxs)(bv,{children:["→ ",c[F].shortTitle]})})]}),null!==m&&(0,b.jsx)(bf,{station:c[m],index:m,total:z,isLast:s.visited.filter((a,b)=>a||b===m).length===z,onContinue:n}),p&&(0,b.jsx)(bk,{onClose:q,closeLabel:o?"Keep exploring":"Back to the mission",onDebrief:o?r:void 0})]})},bI=(0,f.U)(bz).withConfig({displayName:"RunHud__LostPanel",componentId:"sc-272e3ed8-49"})`
   width: min(440px, calc(100vw - 16px));
   border-color: rgba(255, 107, 74, 0.45);
   text-align: center;
-`,bH=f.U.div.withConfig({displayName:"RunHud__LostActions",componentId:"sc-272e3ed8-49"})`
+`,bJ=f.U.div.withConfig({displayName:"RunHud__LostActions",componentId:"sc-272e3ed8-50"})`
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1022,7 +1038,7 @@
     line-height: 1.4;
     text-align: center;
   }
-`,bI=({cause:a,onRevive:c,onRetry:e})=>{let f=(0,d.useRef)(null);return(0,d.useEffect)(()=>{f.current?.focus({preventScroll:!0})},[]),(0,b.jsxs)(bG,{role:"alertdialog","aria-label":x.title,children:[(0,b.jsx)("h2",{style:{margin:"0 0 8px",fontSize:28,color:"#fff"},children:x.title}),(0,b.jsx)("p",{style:{margin:"0 0 20px",color:g.f.TextMuted,fontSize:15,lineHeight:1.55},children:x[a].text}),(0,b.jsxs)(bH,{children:[(0,b.jsxs)(H,{ref:f,type:"button",onClick:c,children:["👻 ",x.revive]}),(0,b.jsx)(I,{type:"button",onClick:e,children:x[a].retry}),(0,b.jsx)(J,{href:u,children:x.skip})]})]})},bJ=f.U.div.withConfig({displayName:"Playground__Stage",componentId:"sc-b1f5e4e6-0"})`
+`,bK=({cause:a,onRevive:c,onRetry:e})=>{let f=(0,d.useRef)(null);return(0,d.useEffect)(()=>{f.current?.focus({preventScroll:!0})},[]),(0,b.jsxs)(bI,{role:"alertdialog","aria-label":x.title,children:[(0,b.jsx)("h2",{style:{margin:"0 0 8px",fontSize:28,color:"#fff"},children:x.title}),(0,b.jsx)("p",{style:{margin:"0 0 20px",color:g.f.TextMuted,fontSize:15,lineHeight:1.55},children:x[a].text}),(0,b.jsxs)(bJ,{children:[(0,b.jsxs)(H,{ref:f,type:"button",onClick:c,children:["👻 ",x.revive]}),(0,b.jsx)(I,{type:"button",onClick:e,children:x[a].retry}),(0,b.jsx)(J,{href:u,children:x.skip})]})]})},bL=f.U.div.withConfig({displayName:"Playground__Stage",componentId:"sc-b1f5e4e6-0"})`
   position: fixed;
   inset: 0;
   overflow: hidden;
@@ -1036,7 +1052,7 @@
     height: 100%;
     display: block;
   }
-`,bK=f.U.div.withConfig({displayName:"Playground__LabelLayer",componentId:"sc-b1f5e4e6-1"})`
+`,bM=f.U.div.withConfig({displayName:"Playground__LabelLayer",componentId:"sc-b1f5e4e6-1"})`
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -1081,13 +1097,13 @@
   .station-label.compact .station-name {
     display: none;
   }
-`,bL=f.U.div.withConfig({displayName:"Playground__Vignette",componentId:"sc-b1f5e4e6-2"})`
+`,bN=f.U.div.withConfig({displayName:"Playground__Vignette",componentId:"sc-b1f5e4e6-2"})`
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: 1;
   background: radial-gradient(ellipse at 60% 50%, transparent 40%, rgba(3, 8, 10, 0.65) 100%);
-`,bM=f.U.div.withConfig({displayName:"Playground__TopBar",componentId:"sc-b1f5e4e6-3"})`
+`,bO=f.U.div.withConfig({displayName:"Playground__TopBar",componentId:"sc-b1f5e4e6-3"})`
   position: absolute;
   z-index: 7;
   top: 0;
@@ -1110,7 +1126,7 @@
   @media (min-width: ${h.f.medium}) {
     padding: 18px 24px;
   }
-`,bN=f.U.button.withConfig({displayName:"Playground__Brand",componentId:"sc-b1f5e4e6-4"})`
+`,bP=f.U.button.withConfig({displayName:"Playground__Brand",componentId:"sc-b1f5e4e6-4"})`
   all: unset;
   cursor: pointer;
   color: #fff;
@@ -1119,7 +1135,7 @@
   span {
     color: ${g.f.TextDim};
   }
-`,bO=f.U.ol.withConfig({displayName:"Playground__Stepper",componentId:"sc-b1f5e4e6-5"})`
+`,bQ=f.U.ol.withConfig({displayName:"Playground__Stepper",componentId:"sc-b1f5e4e6-5"})`
   display: none;
   list-style: none;
   margin: 0;
@@ -1130,9 +1146,9 @@
   @media (min-width: ${h.f.medium}) {
     display: flex;
   }
-`,bP=f.U.li.withConfig({displayName:"Playground__StepItem",componentId:"sc-b1f5e4e6-6"})`
+`,bR=f.U.li.withConfig({displayName:"Playground__StepItem",componentId:"sc-b1f5e4e6-6"})`
   color: ${a=>"now"===a.$state?g.f.NeonBlue:"done"===a.$state?C:g.f.TextDim};
-`,bQ=(0,f.U)(e.default).withConfig({displayName:"Playground__ExitLink",componentId:"sc-b1f5e4e6-7"})`
+`,bS=(0,f.U)(e.default).withConfig({displayName:"Playground__ExitLink",componentId:"sc-b1f5e4e6-7"})`
   color: ${g.f.TextMuted};
   text-decoration: none;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -1144,7 +1160,7 @@
     color: ${g.f.NeonBlue};
     border-color: ${g.f.NeonBlue};
   }
-`,bR=f.U.div.withConfig({displayName:"Playground__LandingWrap",componentId:"sc-b1f5e4e6-8"})`
+`,bT=f.U.div.withConfig({displayName:"Playground__LandingWrap",componentId:"sc-b1f5e4e6-8"})`
   position: absolute;
   z-index: 5;
   inset: 0;
@@ -1159,17 +1175,17 @@
     padding: 0 6vw;
     background: linear-gradient(90deg, rgba(4, 10, 12, 0.9) 0%, rgba(4, 10, 12, 0.55) 40%, transparent 70%);
   }
-`,bS=f.U.div.withConfig({displayName:"Playground__LandingInner",componentId:"sc-b1f5e4e6-9"})`
+`,bU=f.U.div.withConfig({displayName:"Playground__LandingInner",componentId:"sc-b1f5e4e6-9"})`
   max-width: 560px;
   pointer-events: auto;
   animation: ${D} 0.8s ease both;
-`,bT=f.U.h1.withConfig({displayName:"Playground__Name",componentId:"sc-b1f5e4e6-10"})`
+`,bV=f.U.h1.withConfig({displayName:"Playground__Name",componentId:"sc-b1f5e4e6-10"})`
   font-size: clamp(38px, 6.2vw, 68px);
   line-height: 1;
   letter-spacing: -0.02em;
   margin: 14px 0 14px;
   color: #fff;
-`,bU=f.U.p.withConfig({displayName:"Playground__Role",componentId:"sc-b1f5e4e6-11"})`
+`,bW=f.U.p.withConfig({displayName:"Playground__Role",componentId:"sc-b1f5e4e6-11"})`
   margin: 0 0 14px;
   font-size: clamp(18px, 2.2vw, 23px);
   line-height: 1.35;
@@ -1179,29 +1195,29 @@
     font-style: normal;
     color: ${g.f.NeonBlue};
   }
-`,bV=f.U.p.withConfig({displayName:"Playground__Pitch",componentId:"sc-b1f5e4e6-12"})`
+`,bX=f.U.p.withConfig({displayName:"Playground__Pitch",componentId:"sc-b1f5e4e6-12"})`
   margin: 0 0 26px;
   font-size: 15px;
   line-height: 1.65;
   color: ${g.f.TextMuted};
   max-width: 50ch;
-`,bW=f.U.div.withConfig({displayName:"Playground__CtaRow",componentId:"sc-b1f5e4e6-13"})`
+`,bY=f.U.div.withConfig({displayName:"Playground__CtaRow",componentId:"sc-b1f5e4e6-13"})`
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
   align-items: center;
-`,bX=f.q`
+`,bZ=f.q`
   0%, 100% { box-shadow: 0 0 0 0 rgba(0, 239, 255, 0.45); }
   50% { box-shadow: 0 0 0 10px rgba(0, 239, 255, 0); }
-`,bY=(0,f.U)(H).withConfig({displayName:"Playground__PlayButton",componentId:"sc-b1f5e4e6-14"})`
+`,b$=(0,f.U)(H).withConfig({displayName:"Playground__PlayButton",componentId:"sc-b1f5e4e6-14"})`
   font-size: 14px;
   padding: 15px 24px;
-  animation: ${bX} 2.4s ease-in-out infinite;
+  animation: ${bZ} 2.4s ease-in-out infinite;
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
   }
-`,bZ=(0,f.U)(e.default).withConfig({displayName:"Playground__StraightLink",componentId:"sc-b1f5e4e6-15"})`
+`,b_=(0,f.U)(e.default).withConfig({displayName:"Playground__StraightLink",componentId:"sc-b1f5e4e6-15"})`
   font-family: ${A};
   font-size: 14px;
   letter-spacing: 0.03em;
@@ -1220,13 +1236,13 @@
     outline: 2px solid ${g.f.NeonBlue};
     outline-offset: 3px;
   }
-`,b$=f.U.div.withConfig({displayName:"Playground__Fineprint",componentId:"sc-b1f5e4e6-16"})`
+`,b0=f.U.div.withConfig({displayName:"Playground__Fineprint",componentId:"sc-b1f5e4e6-16"})`
   margin-top: 18px;
   font-family: ${A};
   font-size: 11px;
   color: ${g.f.TextDim};
   line-height: 1.6;
-`,b_=f.U.div.withConfig({displayName:"Playground__Specs",componentId:"sc-b1f5e4e6-17"})`
+`,b1=f.U.div.withConfig({displayName:"Playground__Specs",componentId:"sc-b1f5e4e6-17"})`
   display: none;
   position: absolute;
   z-index: 5;
@@ -1247,4 +1263,4 @@
   @media (min-width: ${h.f.large}) {
     display: block;
   }
-`,b0={id:"teleop",kp:2.4,kd:.8},b1={up:!1,down:!1,left:!1,right:!1},b2={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right"},b3=0,b4=(a,b="info")=>({id:++b3,text:a,level:b}),b5=()=>{let c=(0,d.useRef)(null),e=(0,d.useRef)(null),[f,g]=(0,d.useState)(null),[i,k]=(0,d.useState)(!1),[l,m]=(0,d.useState)("landing"),[n,p]=(0,d.useState)(new Set),[t,v]=(0,d.useState)([]),[w,x]=(0,d.useState)([]),[y,z]=(0,d.useState)(0),[A,B]=(0,d.useState)(b0),[C,D]=(0,d.useState)(null),[E,G]=(0,d.useState)(null),[H,I]=(0,d.useState)("chase"),[J,K]=(0,d.useState)(b1),[L,M]=(0,d.useState)(!1),[N,O]=(0,d.useState)(!1),[P,Q]=(0,d.useState)("kraken"),R=(0,d.useRef)([]),S=(0,d.useRef)(l),T=(0,d.useRef)("run"),U=(0,d.useRef)(n);(0,d.useEffect)(()=>{let b=!1,d=null;return a.A(7838).then(({World:a})=>{if(!b&&c.current&&e.current)try{d=new a(c.current,e.current,j),g(d)}catch(a){console.error(a),k(!0)}}).catch(()=>k(!0)),()=>{b=!0,d?.dispose(),R.current.forEach(a=>window.clearTimeout(a))}},[]);let V=(0,d.useCallback)(a=>{"log"===a.type?x(b=>[...b.slice(-60),b4(a.text,a.level??"info")]):"station"===a.type?D(a.index):"complete"===a.type?(D(null),G(a.stats),m("complete")):"treasure"===a.type?(M(!0),O(!0)):"destroyed"===a.type&&(T.current=S.current,Q(a.cause),D(null),M(!1),K(b1),m("lost"))},[]);(0,d.useEffect)(()=>{if(!f)return;let a=f.on(V);return()=>{a()}},[f,V]),(0,d.useEffect)(()=>{S.current=l,f?.setPhase(l)},[f,l]);let W=(0,d.useMemo)(()=>{let a=new Set,b=[];return n.forEach(c=>{let d=s[c],e=o[d.a].node,f=o[d.b].node;a.add(e),a.add(f),b.push({from:e,to:f,kind:d.kind})}),{ids:a,cables:b}},[n]);(0,d.useEffect)(()=>{f&&"landing"!==l&&f.setWired(W.ids,W.cables)},[f,l,W]),(0,d.useEffect)(()=>{if(!f)return;let a=()=>{let a=window.matchMedia(`(max-width: ${h.f.medium})`).matches;"landing"===l?f.setFraming(.2*!a,a?-.2:0):"build"===l||"control"===l?f.setFraming(.3*!a,a?-.27:0):f.setFraming(0,0)};return a(),window.addEventListener("resize",a),()=>window.removeEventListener("resize",a)},[f,l]),(0,d.useEffect)(()=>{f?.setController(A)},[f,A]),(0,d.useEffect)(()=>{f?.setCamMode(H)},[f,H]),(0,d.useEffect)(()=>{f?.setTeleop(J)},[f,J]),(0,d.useEffect)(()=>{f?.setKrakenFrozen(null!==C||L)},[f,C,L]);let X=(0,d.useCallback)(()=>{D(null),f?.resume()},[f]);(0,d.useEffect)(()=>{if("run"!==l&&"explore"!==l)return;let a=a=>{let b=a.target;if(b&&("INPUT"===b.tagName||"TEXTAREA"===b.tagName))return;let c=b2[a.code];c&&"teleop"===A.id?(a.preventDefault(),K(a=>a[c]?a:{...a,[c]:!0})):"KeyC"===a.code?I(a=>"chase"===a?"overview":"chase"):"Escape"===a.code&&null!==C?X():"Escape"===a.code&&L&&M(!1)},b=a=>{let b=b2[a.code];b&&K(a=>({...a,[b]:!1}))},c=()=>K(b1);return window.addEventListener("keydown",a),window.addEventListener("keyup",b),window.addEventListener("blur",c),()=>{window.removeEventListener("keydown",a),window.removeEventListener("keyup",b),window.removeEventListener("blur",c)}},[l,A.id,C,X,L]);let Y=()=>{R.current.forEach(a=>window.clearTimeout(a)),D(null),m("landing")},Z=(0,d.useCallback)(a=>{let b=r(a.a,a.b);if(U.current.has(b))return;let c=new Set(U.current);c.add(b),U.current=c,p(c);let d=[b4(a.log,"ok")];c.size===q.length&&d.push(b4("System check passed. All rails nominal, all links up.","ok")),v(a=>[...a.slice(-40),...d])},[]),$=(0,d.useCallback)((a,b)=>{b&&z(a=>a+1),v(c=>[...c.slice(-40),b4(a,b?"err":"warn")])},[]),_=(0,d.useCallback)(a=>f?.setHighlight(a),[f]),aa=()=>{f&&(x([]),G(null),D(null),M(!1),K(b1),I("chase"),f.startRun(A),m("run"))},ab=()=>{f&&(M(!1),K(b1),I("chase"),B(a=>({...a,id:"teleop"})),f.startExplore(),m("explore"))},ac=a=>{let b=["build","control","run"],c=b.indexOf("complete"===l?"run":l),d=b.indexOf(a);return"lost"===l?"run"===a?"now":"done":"complete"===l||"explore"===l||d<c?"done":d===c?"now":"todo"},ad=!!f&&!i;return(0,b.jsxs)(bJ,{children:[(0,b.jsx)("canvas",{ref:c,"aria-hidden":"true"}),(0,b.jsx)(bL,{}),(0,b.jsx)(bK,{ref:e}),(0,b.jsxs)(bM,{children:[(0,b.jsxs)(bN,{type:"button",onClick:Y,"aria-label":"Back to the start",children:["GRIFFIN STAPLES ",(0,b.jsx)("span",{children:"/ USV-01"})]}),"landing"!==l&&(0,b.jsxs)(bO,{children:[(0,b.jsx)(bP,{$state:ac("build"),children:"01 Wire"}),(0,b.jsx)(bP,{$state:ac("control"),children:"02 Control"}),(0,b.jsx)(bP,{$state:ac("run"),children:"03 Deploy"})]}),(0,b.jsx)(bQ,{href:u,children:"landing"===l?"Skip to site →":"Exit to site →"})]}),"landing"===l&&(0,b.jsxs)(b.Fragment,{children:[(0,b.jsx)(bR,{children:(0,b.jsxs)(bS,{children:[(0,b.jsx)(F,{children:"Generalist roboticist · Vancouver, BC"}),(0,b.jsx)(bT,{children:"Griffin Staples"}),(0,b.jsxs)(bU,{children:["I build robots end to end: ",(0,b.jsx)("em",{children:"CAD, power, firmware, autonomy and edge ML"}),", then take them out on the water."]}),(0,b.jsx)(bV,{children:"Want the hands-on version? Wire up this survey boat, pick its controller and send it out to five buoys. Each buoy is a project of mine. It takes about two minutes."}),(0,b.jsxs)(bW,{children:[(0,b.jsx)(bY,{type:"button",onClick:()=>{U.current=new Set,p(U.current),v([b4("USV-01 bench session started."),b4("Nothing is connected. Start with power: where does the energy come from?","warn")]),z(0),m("build")},disabled:!ad,children:"▶ Play the interactive build"}),(0,b.jsx)(bZ,{href:u,children:"Give it to me straight →"})]}),(0,b.jsx)(b$,{children:i?"Your browser can't run the 3D view (WebGL is unavailable), but the straight version has everything.":f?"Best on a laptop or desktop · works with touch too":"Loading the simulator…"})]})}),(0,b.jsxs)(b_,{children:[(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:"USV-01"})," · twin-hull survey vehicle"]}),(0,b.jsx)("div",{children:"2× brushless thrusters · differential thrust"}),(0,b.jsx)("div",{children:"GPS + IMU · bow camera · hydrophone"}),(0,b.jsx)("div",{children:"edge computer + real-time autopilot"})]})]}),"build"===l&&(0,b.jsx)(ao,{connected:n,log:t,onConnect:Z,onMistake:$,onHover:_,onAutoWire:()=>{R.current.forEach(a=>window.clearTimeout(a));let a=q.filter(a=>!U.current.has(r(a.a,a.b)));v(a=>[...a,b4("Auto-wire: the intern is on it…")]),R.current=a.map((a,b)=>window.setTimeout(()=>Z(a),260*(b+1)))},onReset:()=>{R.current.forEach(a=>window.clearTimeout(a)),U.current=new Set,p(U.current),v(a=>[...a,b4("All wires pulled. Fresh start.","warn")])},onBack:Y,onNext:()=>{f?.setHighlight(null),m("control")}}),"control"===l&&(0,b.jsx)(ax,{config:A,onChange:B,onBack:()=>m("build"),onDeploy:aa}),("run"===l||"explore"===l)&&f&&(0,b.jsx)(bF,{world:f,stations:j,config:A,onConfigChange:B,camMode:H,onCamMode:I,log:w,teleop:J,onTeleop:K,activeStation:C,onContinue:X,explore:"explore"===l,treasureOpen:L,onCloseTreasure:()=>M(!1),onDebrief:()=>{M(!1),K(b1),m("complete")}}),"lost"===l&&(0,b.jsx)(bI,{cause:P,onRevive:()=>{f?.revive(),m(T.current)},onRetry:()=>{"explore"===T.current&&f?(f.respawnAtDock(),ab()):aa()}}),"complete"===l&&E&&(0,b.jsx)(bE,{stations:j,stats:E,smoke:y,onReplay:()=>{G(null),m("control")},onInvestigate:ab,treasureFound:N})]})};a.s(["default",0,function(){return(0,b.jsxs)(b.Fragment,{children:[(0,b.jsxs)(c.default,{children:[(0,b.jsx)("title",{children:"Griffin Staples · Generalist Roboticist"}),(0,b.jsx)("meta",{name:"description",content:"Griffin Staples builds robots end to end: CAD, power, firmware, autonomy and edge ML, deployed in the field. Wire up a survey boat and send it to explore his projects, or skip straight to the site."}),(0,b.jsx)("meta",{name:"viewport",content:"width=device-width, initial-scale=1, viewport-fit=cover"}),(0,b.jsx)("link",{rel:"icon",href:"/website_favicon.svg"})]}),(0,b.jsx)("main",{children:(0,b.jsx)(b5,{})})]})}],3181)},9675,(a,b,c)=>{(window.__NEXT_P=window.__NEXT_P||[]).push(["/",()=>a.r(3181)]),b.hot&&b.hot.dispose(function(){window.__NEXT_P.push(["/"])})}]);
+`,b2={id:"teleop",kp:2.4,kd:.8},b3={up:!1,down:!1,left:!1,right:!1},b4={...b3,brake:!0},b5={KeyW:"up",ArrowUp:"up",KeyS:"down",ArrowDown:"down",KeyA:"left",ArrowLeft:"left",KeyD:"right",ArrowRight:"right"},b6=0,b7=(a,b="info")=>({id:++b6,text:a,level:b}),b8=()=>{let c=(0,d.useRef)(null),e=(0,d.useRef)(null),[f,g]=(0,d.useState)(null),[i,k]=(0,d.useState)(!1),[l,m]=(0,d.useState)("landing"),[n,p]=(0,d.useState)(new Set),[t,v]=(0,d.useState)([]),[w,x]=(0,d.useState)([]),[y,z]=(0,d.useState)(0),[A,B]=(0,d.useState)(b2),[C,D]=(0,d.useState)(null),[E,G]=(0,d.useState)(null),[H,I]=(0,d.useState)("chase"),[J,K]=(0,d.useState)(b3),[L,M]=(0,d.useState)(!1),[N,O]=(0,d.useState)(!1),[P,Q]=(0,d.useState)("kraken"),R=(0,d.useRef)([]),S=(0,d.useRef)(l),T=(0,d.useRef)("run"),U=(0,d.useRef)(n);(0,d.useEffect)(()=>{let b=!1,d=null;return a.A(7838).then(({World:a})=>{if(!b&&c.current&&e.current)try{d=new a(c.current,e.current,j),g(d)}catch(a){console.error(a),k(!0)}}).catch(()=>k(!0)),()=>{b=!0,d?.dispose(),R.current.forEach(a=>window.clearTimeout(a))}},[]);let V=(0,d.useCallback)(a=>{"log"===a.type?x(b=>[...b.slice(-60),b7(a.text,a.level??"info")]):"station"===a.type?(K(b3),D(a.index)):"complete"===a.type?(D(null),G(a.stats),m("complete")):"treasure"===a.type?(K(b3),M(!0),O(!0)):"destroyed"===a.type&&(T.current=S.current,Q(a.cause),D(null),M(!1),K(b3),m("lost"))},[]);(0,d.useEffect)(()=>{if(!f)return;let a=f.on(V);return()=>{a()}},[f,V]),(0,d.useEffect)(()=>{S.current=l,f?.setPhase(l)},[f,l]);let W=(0,d.useMemo)(()=>{let a=new Set,b=[];return n.forEach(c=>{let d=s[c],e=o[d.a].node,f=o[d.b].node;a.add(e),a.add(f),b.push({from:e,to:f,kind:d.kind})}),{ids:a,cables:b}},[n]);(0,d.useEffect)(()=>{f&&"landing"!==l&&f.setWired(W.ids,W.cables)},[f,l,W]),(0,d.useEffect)(()=>{if(!f)return;let a=()=>{let a=window.matchMedia(`(max-width: ${h.f.medium})`).matches;"landing"===l?f.setFraming(.2*!a,a?-.2:0):"build"===l||"control"===l?f.setFraming(.3*!a,a?-.27:0):f.setFraming(0,0)};return a(),window.addEventListener("resize",a),()=>window.removeEventListener("resize",a)},[f,l]),(0,d.useEffect)(()=>{f?.setController(A)},[f,A]),(0,d.useEffect)(()=>{f?.setCamMode(H)},[f,H]);let X=null!==C||L;(0,d.useEffect)(()=>{f?.setTeleop(X?b4:J)},[f,J,X]),(0,d.useEffect)(()=>{f?.setKrakenFrozen(null!==C||L)},[f,C,L]);let Y=(0,d.useCallback)(()=>{D(null),f?.resume()},[f]);(0,d.useEffect)(()=>{if("run"!==l&&"explore"!==l)return;let a=a=>{let b=a.target;if(b&&("INPUT"===b.tagName||"TEXTAREA"===b.tagName))return;let c=b5[a.code];c&&"teleop"===A.id?(a.preventDefault(),K(a=>a[c]?a:{...a,[c]:!0})):"KeyC"===a.code?I(a=>"chase"===a?"overview":"chase"):"Escape"===a.code&&null!==C?Y():"Escape"===a.code&&L&&M(!1)},b=a=>{let b=b5[a.code];b&&K(a=>({...a,[b]:!1}))},c=()=>K(b3);return window.addEventListener("keydown",a),window.addEventListener("keyup",b),window.addEventListener("blur",c),()=>{window.removeEventListener("keydown",a),window.removeEventListener("keyup",b),window.removeEventListener("blur",c)}},[l,A.id,C,Y,L]);let Z=()=>{R.current.forEach(a=>window.clearTimeout(a)),D(null),m("landing")},$=(0,d.useCallback)(a=>{let b=r(a.a,a.b);if(U.current.has(b))return;let c=new Set(U.current);c.add(b),U.current=c,p(c);let d=[b7(a.log,"ok")];c.size===q.length&&d.push(b7("System check passed. All rails nominal, all links up.","ok")),v(a=>[...a.slice(-40),...d])},[]),_=(0,d.useCallback)((a,b)=>{b&&z(a=>a+1),v(c=>[...c.slice(-40),b7(a,b?"err":"warn")])},[]),aa=(0,d.useCallback)(a=>f?.setHighlight(a),[f]),ab=()=>{f&&(x([]),G(null),D(null),M(!1),K(b3),I("chase"),f.startRun(A),m("run"))},ac=()=>{f&&(M(!1),K(b3),I("chase"),B(a=>({...a,id:"teleop"})),f.startExplore(),m("explore"))},ad=a=>{let b=["build","control","run"],c=b.indexOf("complete"===l?"run":l),d=b.indexOf(a);return"lost"===l?"run"===a?"now":"done":"complete"===l||"explore"===l||d<c?"done":d===c?"now":"todo"},ae=!!f&&!i;return(0,b.jsxs)(bL,{children:[(0,b.jsx)("canvas",{ref:c,"aria-hidden":"true"}),(0,b.jsx)(bN,{}),(0,b.jsx)(bM,{ref:e}),(0,b.jsxs)(bO,{children:[(0,b.jsxs)(bP,{type:"button",onClick:Z,"aria-label":"Back to the start",children:["GRIFFIN STAPLES ",(0,b.jsx)("span",{children:"/ USV-01"})]}),"landing"!==l&&(0,b.jsxs)(bQ,{children:[(0,b.jsx)(bR,{$state:ad("build"),children:"01 Wire"}),(0,b.jsx)(bR,{$state:ad("control"),children:"02 Control"}),(0,b.jsx)(bR,{$state:ad("run"),children:"03 Deploy"})]}),(0,b.jsx)(bS,{href:u,children:"landing"===l?"Skip to site →":"Exit to site →"})]}),"landing"===l&&(0,b.jsxs)(b.Fragment,{children:[(0,b.jsx)(bT,{children:(0,b.jsxs)(bU,{children:[(0,b.jsx)(F,{children:"Generalist roboticist · Vancouver, BC"}),(0,b.jsx)(bV,{children:"Griffin Staples"}),(0,b.jsxs)(bW,{children:["I build robots end to end: ",(0,b.jsx)("em",{children:"CAD, power, firmware, autonomy and edge ML"}),", then take them out on the water."]}),(0,b.jsx)(bX,{children:"Want the hands-on version? Wire up this survey boat, pick its controller and send it out to five buoys. Each buoy is a project of mine. It takes about two minutes."}),(0,b.jsxs)(bY,{children:[(0,b.jsx)(b$,{type:"button",onClick:()=>{U.current=new Set,p(U.current),v([b7("USV-01 bench session started."),b7("Nothing is connected. Start with power: where does the energy come from?","warn")]),z(0),m("build")},disabled:!ae,children:"▶ Play the interactive build"}),(0,b.jsx)(b_,{href:u,children:"Give it to me straight →"})]}),(0,b.jsx)(b0,{children:i?"Your browser can't run the 3D view (WebGL is unavailable), but the straight version has everything.":f?"Best on a laptop or desktop · works with touch too":"Loading the simulator…"})]})}),(0,b.jsxs)(b1,{children:[(0,b.jsxs)("div",{children:[(0,b.jsx)("b",{children:"USV-01"})," · twin-hull survey vehicle"]}),(0,b.jsx)("div",{children:"2× brushless thrusters · differential thrust"}),(0,b.jsx)("div",{children:"GPS + IMU · bow camera · hydrophone"}),(0,b.jsx)("div",{children:"edge computer + real-time autopilot"})]})]}),"build"===l&&(0,b.jsx)(ao,{connected:n,log:t,onConnect:$,onMistake:_,onHover:aa,onAutoWire:()=>{R.current.forEach(a=>window.clearTimeout(a));let a=q.filter(a=>!U.current.has(r(a.a,a.b)));v(a=>[...a,b7("Auto-wire: the intern is on it…")]),R.current=a.map((a,b)=>window.setTimeout(()=>$(a),260*(b+1)))},onReset:()=>{R.current.forEach(a=>window.clearTimeout(a)),U.current=new Set,p(U.current),v(a=>[...a,b7("All wires pulled. Fresh start.","warn")])},onBack:Z,onNext:()=>{f?.setHighlight(null),m("control")}}),"control"===l&&(0,b.jsx)(ax,{config:A,onChange:B,onBack:()=>m("build"),onDeploy:ab}),("run"===l||"explore"===l)&&f&&(0,b.jsx)(bH,{world:f,stations:j,config:A,onConfigChange:B,camMode:H,onCamMode:I,log:w,teleop:J,onTeleop:K,activeStation:C,onContinue:Y,explore:"explore"===l,treasureOpen:L,onCloseTreasure:()=>M(!1),onDebrief:()=>{M(!1),K(b3),m("complete")}}),"lost"===l&&(0,b.jsx)(bK,{cause:P,onRevive:()=>{f?.revive(),m(T.current)},onRetry:()=>{"explore"===T.current&&f?(f.respawnAtDock(),ac()):ab()}}),"complete"===l&&E&&(0,b.jsx)(bG,{stations:j,stats:E,smoke:y,onReplay:()=>{G(null),m("control")},onInvestigate:ac,treasureFound:N})]})};a.s(["default",0,function(){return(0,b.jsxs)(b.Fragment,{children:[(0,b.jsxs)(c.default,{children:[(0,b.jsx)("title",{children:"Griffin Staples · Generalist Roboticist"}),(0,b.jsx)("meta",{name:"description",content:"Griffin Staples builds robots end to end: CAD, power, firmware, autonomy and edge ML, deployed in the field. Wire up a survey boat and send it to explore his projects, or skip straight to the site."}),(0,b.jsx)("meta",{name:"viewport",content:"width=device-width, initial-scale=1, viewport-fit=cover"}),(0,b.jsx)("link",{rel:"icon",href:"/website_favicon.svg"})]}),(0,b.jsx)("main",{children:(0,b.jsx)(b8,{})})]})}],3181)},9675,(a,b,c)=>{(window.__NEXT_P=window.__NEXT_P||[]).push(["/",()=>a.r(3181)]),b.hot&&b.hot.dispose(function(){window.__NEXT_P.push(["/"])})}]);
