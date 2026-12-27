@@ -96,19 +96,14 @@ export const PROJECTS: Project[] = [
     teaser:
       "Real-time vessel classification running onboard a BlueBoat USV, field-tested at Jericho Beach, plus the benchmarking and compression work that fits acoustic models onto edge hardware.",
     result:
-      "Real-time acoustic vessel classification onboard a BlueBoat USV, field-tested at Jericho Beach.",
+      "Identifies passing vessels by sound, in real time on the boat itself, at workstation accuracy. Field-tested at Jericho Beach.",
     overview:
       "Listening for vessels from a moving robot means the classifier has to run on the vehicle. Remote sites rarely have the bandwidth to stream raw audio to shore, and analysing it after the deployment is too late to act on. My thesis builds that onboard capability, from benchmarking and compressing acoustic models so they fit on edge hardware to putting them on real vehicles. This fall, Grace Quan and I built a self-contained acoustic classification system for a BlueBoat uncrewed surface vehicle and took it from the bench to a saltwater tank, the ocean at Jericho Beach and the UBC ponds. The work is ongoing, and deployments on the lab's underwater, surface and bio-inspired vehicles are next.",
     atAGlance: [
       { label: "Role", value: "MASc researcher, thesis lead" },
-      { label: "Lab", value: "UBC Marine Robotics Lab (Dr. Adrien Desjardins)" },
-      { label: "Task", value: "Underwater acoustic vessel detection & classification" },
-      { label: "Onboard compute", value: "NVIDIA Jetson Orin Nano (8 GB) + Raspberry Pi 5" },
-      { label: "Onboard model", value: "EfficientAT CNN, 0.52 M parameters, distilled from DASS-small" },
-      { label: "Testing so far", value: "Bench · saltwater tank · Jericho Beach on a BlueBoat · UBC ponds" },
-      { label: "Data", value: "UniqueShip, DeepShip, DS3500 and ShipsEar hydrophone datasets" },
-      { label: "Platforms", value: "USV (deployed) · UUV and BSV (planned)" },
-      { label: "Field system", value: "Built with Grace Quan for a directed studies course" },
+      { label: "Team", value: "Field system built with Grace Quan · UBC Marine Robotics Lab" },
+      { label: "Outcome", value: "Real-time onboard classification, field-tested at Jericho Beach" },
+      { label: "Platforms", value: "Surface vehicle (deployed) · underwater and bio-inspired (next)" },
     ],
     sections: [
       {
@@ -143,8 +138,8 @@ export const PROJECTS: Project[] = [
         heading: "Real time, with room to spare",
         body: "The onboard model is a 0.52 M-parameter EfficientAT CNN, distilled from a larger DASS-small teacher after DASS ran out of memory compiling on the Jetson. It keeps the workstation's accuracy at a fraction of the energy.",
         bullets: [
-          "31.3 ms to resample and classify each 5 s clip on the Jetson, a real-time factor of 0.006.",
-          "The same accuracy as on an RTX 5090 workstation (0.665 against 0.666), at 52 mJ per clip for the whole board.",
+          "Classifies each 5 s clip in about 31 ms, so it keeps up with live audio with plenty of headroom.",
+          "Matches the accuracy of a high-end workstation GPU while using a tiny fraction of the energy.",
           "Trained and tested on UniqueShip with whole vessels held out of training, so the score reflects ships the model has never heard.",
         ],
         media: [
@@ -163,7 +158,7 @@ export const PROJECTS: Project[] = [
         body: "We tested in steps, each adding realism: first the bench, then a saltwater tank, then a field deployment at Jericho Beach, with follow-up tests in the tank and the UBC ponds.",
         bullets: [
           "At Jericho Beach the system ran for 4 hours on about a quarter of its battery, an estimated 15 to 16 hours on a full charge.",
-          "All 1,920 predictions from the main 96-minute run reached the cloud, sent every 3 s. Only 4 arrived more than 6 s late.",
+          "Every one of the 1,920 predictions from the main 96-minute run reached the cloud dashboard.",
           "Inside the sealed box, the Jetson peaked at 47.4 °C, far below the 99 °C where it starts to throttle.",
         ],
         media: [
@@ -233,7 +228,7 @@ export const PROJECTS: Project[] = [
         body: "Behind the vehicle work is a benchmarking framework I built for the thesis. It fine-tunes pretrained audio models and measures accuracy, latency, throughput, memory, power and energy the same way on every machine, and it has run fourteen experiments so far.",
         bullets: [
           "Eight model families compared side by side, including BEATs, Perch 2.0, ConvNeXt-Tiny, PANNs CNN14, HTS-AT, Audio Mamba and DASS.",
-          "With knowledge distillation, a 0.5 M-parameter student came within about 2 points of its 29.5 M-parameter DASS-small teacher (0.666 against 0.688, on one fold).",
+          "With knowledge distillation, a 0.5 M-parameter student came within about 2 points of its 29.5 M-parameter DASS-small teacher.",
           "int8 post-training quantization changed accuracy by less than a point for BEATs, DASS and ConvNeXt, but only ran faster once compiled. The deployment toolchain matters as much as the model.",
           "Band-removal tests showed every model depends on sound below 1 kHz, and loses 14 to 27 points without 0 to 100 Hz.",
         ],
@@ -318,18 +313,14 @@ export const PROJECTS: Project[] = [
     teaser:
       "A 3.8 kg surface vehicle that swims with a servo-driven, whale-style tail instead of a propeller. I designed and built it end to end, then built the telemetry and tracking to measure its speed and efficiency across a series of tail designs.",
     result:
-      "Built end to end and tank-tested: up to 0.24 m/s, best cost of transport 6.3 J/m.",
+      "Designed and built end to end, then ran 1,000+ instrumented tank tests to find the most efficient tail.",
     overview:
       "Most small surface vehicles push themselves along with a propeller. This one swims with a tail fin shaped like a whale's fluke, driven by servos beneath the hull. I designed and built the vehicle end to end: the mechanical structure, the waterproofing, and the power and electronics integration. Then I calibrated its servos and IMU, first on a bench-top test tank and then in the lab's water tank. Over the summer I logged more than 1,000 instrumented runs there, measuring speed and energy use for each tail design, beat frequency and amplitude.",
     atAGlance: [
       { label: "Role", value: "Designer & builder, end to end" },
-      { label: "Controller", value: "ESP32 (Adafruit HUZZAH32)" },
-      { label: "Power", value: "Battery + two BECs" },
-      { label: "Mass", value: "3.76 kg" },
-      { label: "Actuation", value: "Servo-driven fluke tail: two joints at first, then one" },
-      { label: "Sensing", value: "BNO085 IMU, servo current and power, camera tracking" },
-      { label: "Operation", value: "Xbox controller or automated test sweeps over Wi-Fi" },
-      { label: "Best results", value: "0.24 m/s top speed; 6.3 J/m lowest cost of transport" },
+      { label: "Vehicle", value: "3.8 kg surface vehicle that swims with a servo-driven tail" },
+      { label: "Testing", value: "1,000+ instrumented runs in the lab tank" },
+      { label: "Outcome", value: "Found the most efficient tail design and beat pattern" },
     ],
     sections: [
       {
@@ -409,7 +400,7 @@ export const PROJECTS: Project[] = [
           "Drive commands go the other way at 20 Hz, from an Xbox controller or a test script. Each packet carries a sequence number so dropped packets show up on the boat.",
           "A camera tracks a fiducial tag on the deck for position and heading, time-synced to the boat over NTP.",
           "Wrote a test harness that sweeps a grid of tail-beat frequencies (0.2–2 Hz) and amplitudes (5–40°), logging speed and energy for each run.",
-          "The IMU's timing is best-effort rather than evenly spaced, which distorts an FFT. I used Lomb–Scargle methods to analyse and filter it instead.",
+          "The IMU's samples weren't evenly spaced, which distorts a standard FFT, so I used analysis methods built for uneven data instead.",
           "Measured the electronics' idle draw (0.21 W) and subtracted it, so cost of transport counts only the energy spent swimming.",
         ],
       },
@@ -420,16 +411,16 @@ export const PROJECTS: Project[] = [
           "Long whale tails tapered from 3 mm to 1 mm thick, in high, medium and low stiffness, plus short, small and large versions.",
           "Ran swims down the full length of the tank. Automated runs with an elastic-band reset turned out less reliable at low speeds, so the final data sets were taken run by run.",
           "Found that the servo couldn't complete oscillations above about 2.5 Hz, which capped the beat frequency.",
-          "Measured hull drag by pulling the boat with a falling weight on a labmate's low-friction rig. The cleanest run fits about 0.30 N + 3.7 v² N (R² 0.92).",
+          "Measured hull drag by pulling the boat with a falling weight on a labmate's low-friction rig.",
         ],
       },
       {
         heading: "Results",
         bullets: [
           "Top speed: 0.24 m/s, with the normal tail and keel fins beating at 2 Hz and 20°.",
-          "Most efficient: the medium-stiffness long tail, at 6.28 J/m (0.7 Hz, 10°). The stiff and soft versions of the same tail both needed about 8.1 J/m.",
+          "Most efficient: the medium-stiffness long tail, which used about 22% less energy per metre than the stiff or soft versions of the same tail.",
           "Stiffness matters: the stiff tail reached 0.21 m/s, while the soft tail managed only 0.06 m/s.",
-          "Efficiency peaked at Strouhal numbers near 0.2, close to the range where swimming animals cruise.",
+          "Efficiency peaked at a tail rhythm close to the one swimming animals cruise at (a Strouhal number near 0.2).",
         ],
         media: [
           {
@@ -476,16 +467,14 @@ export const PROJECTS: Project[] = [
     teaser:
       "A BlueBoat uncrewed surface vehicle fitted to stream live water-quality readings and take a sealed water sample on command. I built the deck that carries the payload.",
     result:
-      "BlueBoat USV for live water-quality sensing and remote water sampling; field-tested at Spanish Banks.",
+      "Built the structural deck for a team-built BlueBoat that takes water samples and streams live readings. Field-tested at Spanish Banks.",
     overview:
       "Water monitoring usually means fixed stations that can't move, or people in boats taking samples by hand. Our six-person team fitted a Blue Robotics BlueBoat with a flow-through system that does both jobs at once: it streams live salinity readings to the operator and the cloud, and fills a sealed 1 L water sample on command for lab analysis. We shaped the requirements around conversations with the Tsawwassen First Nation and Environment and Climate Change Canada. I built the structural deck, the reconfigurable platform every other subsystem bolts onto.",
     atAGlance: [
-      { label: "Platform", value: "Blue Robotics BlueBoat USV" },
-      { label: "Operation", value: "Remotely operated" },
-      { label: "Payload", value: "Flow-through salinity and flow sensing, 1 L water sampler" },
       { label: "My role", value: "Built the structural deck" },
       { label: "Team", value: "6 graduate students, supervised by Dr. Adrien Desjardins" },
-      { label: "Tested", value: "Lab tank, then a field deployment at Spanish Banks, Vancouver" },
+      { label: "Platform", value: "Blue Robotics BlueBoat, remotely operated" },
+      { label: "Outcome", value: "Tank-tested, then field-deployed at Spanish Banks, Vancouver" },
     ],
     sections: [
       {
@@ -634,10 +623,11 @@ export const PROJECTS: Project[] = [
     teaser:
       "Assembled a BlueROV, tested it in the lab tank, and deployed it from a boat with the Sc'ianew First Nation for sea urchin population monitoring.",
     result:
-      "Fielded with the Sc'ianew First Nation for sea urchin monitoring.",
+      "Assembled and tested a BlueROV, then fielded it from a boat with the Sc'ianew First Nation for sea urchin monitoring.",
     overview:
       "A survey vehicle only proves itself in the water, on the day, with partners counting on it. I assembled a Blue Robotics BlueROV, checked it out in the lab's test tank, and then deployed it from a boat in partnership with the Sc'ianew First Nation to support sea urchin population monitoring.",
     atAGlance: [
+      { label: "Role", value: "Assembled, tested and operated the ROV" },
       { label: "Platform", value: "Blue Robotics BlueROV (tethered)" },
       { label: "Partner", value: "Sc'ianew First Nation" },
       { label: "Mission", value: "Sea urchin population monitoring" },
@@ -747,9 +737,7 @@ export const PROJECTS: Project[] = [
     atAGlance: [
       { label: "Vehicle", value: "375 g single-bladed helicopter" },
       { label: "Role", value: "Research Assistant (avionics)" },
-      { label: "Flight computer", value: "Arduino Nano" },
-      { label: "Sensors", value: "MPU-9250 9-axis IMU (accelerometer, gyroscope, magnetometer)" },
-      { label: "Telemetry", value: "HC-05 Bluetooth to a laptop, about 40 Hz" },
+      { label: "Hardware", value: "Arduino flight computer, 9-axis IMU, Bluetooth telemetry" },
       { label: "Outcome", value: "Successful test flight, August 2020" },
     ],
     sections: [
@@ -784,7 +772,7 @@ export const PROJECTS: Project[] = [
       {
         heading: "Watching it in real time",
         bullets: [
-          "An HC-05 Bluetooth module streams timestamped accelerometer, gyro, magnetometer and attitude readings at about 40 Hz.",
+          "A Bluetooth link streams timestamped sensor and attitude readings to a laptop about 40 times a second.",
           "A Python logger on the laptop saves each session to CSV, and a plotting script turns it into graphs for review.",
           "Logged 11 test sessions over three days in late August 2020. On a powered run the body spun steadily at 1,000–1,150 °/s, about three turns a second.",
           "Wrote setup notes for the Nano and HC-05 so the next student could pick it up: the voltage divider for the radio's input, the serial pins it shares with uploads, and AT-command configuration.",
@@ -982,7 +970,7 @@ export const PROJECTS: Project[] = [
         external: true,
       },
     ],
-    featured: true,
+    featured: false,
   },
   {
     slug: "bio-inspired-swimmer-control",
@@ -1099,7 +1087,7 @@ export const PROJECTS: Project[] = [
       caption: "Simulated swimmer under speed and heading control",
     },
     links: [],
-    featured: true,
+    featured: false,
   },
   {
     slug: "bio-inspired-heat-fin",
@@ -1588,7 +1576,7 @@ export const PROJECTS: Project[] = [
         external: true,
       },
     ],
-    featured: true,
+    featured: false,
   },
 
   // ───────────────────────── Software side projects ─────────────────────────

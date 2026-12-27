@@ -10,7 +10,7 @@ const SPEC_ROWS: Array<{ label: string; value: string }> = [
   { label: "Focus", value: "Marine & field systems, edge ML" },
   { label: "Based", value: "Vancouver, BC" },
   { label: "Lab", value: "UBC Marine Robotics" },
-  { label: "Cert.", value: "ROC(M), PCOC, WFA" },
+  { label: "Certified", value: "Marine radio, boat operator, first aid" },
   { label: "Prior", value: "5 yrs software, incl. MDA / ISS" },
 ];
 

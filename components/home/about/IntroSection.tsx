@@ -112,9 +112,12 @@ export const IntroSection: React.FC = () => {
       </Headline>
       <DescriptionText>
         I&apos;m an MASc candidate in Electrical and Computer Engineering at
-        UBC&apos;s Marine Robotics Lab, where I design, build and
-        field-deploy robotic systems — from an underwater ROV fielded with
-        the Sc&apos;ianew First Nation to a bio-inspired surface vehicle.
+        UBC&apos;s Marine Robotics Lab. My thesis puts real-time machine
+        learning on marine robots: a self-contained acoustic payload that
+        identifies passing vessels from onboard a surface vehicle, tested in
+        the ocean at Jericho Beach. I also design, build and field-deploy
+        robots, from an underwater ROV fielded with the Sc&apos;ianew First
+        Nation to a bio-inspired surface vehicle.
       </DescriptionText>
       <DescriptionText>
         Before robotics, I spent nearly five years as a professional

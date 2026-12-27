@@ -8,7 +8,9 @@ import { MediaPlaceholder } from "components/global/MediaPlaceholder";
 import Footer from "components/home/Footer";
 import { MenuIcon, GithubIcon, LinkedInIcon } from "components/global/Attributions";
 import { isTodo } from "data/projects";
-import type { Project, ProjectMedia } from "data/projects";
+import type { Project, ProjectCategory, ProjectMedia } from "data/projects";
+
+const SHOW_STACK: ProjectCategory[] = ["work", "software"];
 
 const Page = styled.div`
   background-image: linear-gradient(
@@ -413,24 +415,33 @@ export const ProjectDetailLayout: React.FC<Props> = ({ project, previous, next }
           </DemonstratesList>
         </Block>
 
-        <Block>
-          <Label>Stack</Label>
-          <StackTagList tags={project.stack} />
-          {project.links.length > 0 && (
-            <LinksRow>
-              {project.links.map((link) => (
-                <ExternalLink
-                  key={link.href}
-                  href={link.href}
-                  target={link.external ? "_blank" : "_self"}
-                  rel={link.external ? "noopener noreferrer" : undefined}
-                >
-                  {link.label}
-                </ExternalLink>
-              ))}
-            </LinksRow>
-          )}
-        </Block>
+        {(SHOW_STACK.includes(project.category) || project.links.length > 0) && (
+          <Block>
+            {/* Hardware pages already name their tools in the text and
+                "Skills used"; the tag list only earns its place on software
+                projects. */}
+            {SHOW_STACK.includes(project.category) && (
+              <>
+                <Label>Stack</Label>
+                <StackTagList tags={project.stack} />
+              </>
+            )}
+            {project.links.length > 0 && (
+              <LinksRow>
+                {project.links.map((link) => (
+                  <ExternalLink
+                    key={link.href}
+                    href={link.href}
+                    target={link.external ? "_blank" : "_self"}
+                    rel={link.external ? "noopener noreferrer" : undefined}
+                  >
+                    {link.label}
+                  </ExternalLink>
+                ))}
+              </LinksRow>
+            )}
+          </Block>
+        )}
 
         {(previous || next) && (
           <PagerRow aria-label="More projects">
