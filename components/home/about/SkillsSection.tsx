@@ -6,18 +6,19 @@ import { SectionLabel } from "components/global/SectionLabel";
 import { TagList } from "components/global/TagList";
 
 const TAG_NAMES = [
-  "ROV & Vehicle Design",
+  "Marine vehicle design",
+  "Field deployment",
+  "Embedded C/C++",
+  "ESP32 & Arduino",
+  "Jetson & Raspberry Pi",
+  "Sensors & IMUs",
+  "Power distribution",
+  "Test rigs & telemetry",
   "Onshape CAD",
-  "Arduino",
-  "ESP32",
-  "Reinforcement Learning",
+  "Edge ML (PyTorch)",
   "Python",
-  "C++",
-  "TypeScript",
-  "React",
-  "NextJS",
   "Linux",
-  "Google Cloud",
+  "TypeScript & React",
 ];
 
 const RELATED_LINKS = [

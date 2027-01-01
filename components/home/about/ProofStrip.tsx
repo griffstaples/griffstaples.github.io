@@ -4,7 +4,7 @@ import { sourceCodePro } from "styles/Fonts";
 import { Breakpoints } from "styles/Breakpoints";
 
 const STATS: Array<{ value: string; label: string }> = [
-  { value: "2", label: "Vehicles fielded since 2025" },
+  { value: "3", label: "Ocean field deployments since 2025" },
   { value: "91.3%", label: "Graduate average, UBC ECE" },
   { value: "$83,500", label: "Fellowships & research awards" },
   { value: "5 yrs", label: "Production software, incl. ISS" },
