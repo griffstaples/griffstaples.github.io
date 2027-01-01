@@ -9,7 +9,7 @@ import { useScrollToId } from "hooks/useScrollToId";
  */
 
 const Wrapper = styled.section`
-  padding: 8px 16px 0;
+  padding: 8px 16px 56px;
 `;
 
 const Photo = styled.img`
@@ -113,9 +113,8 @@ export const IntroSection: React.FC = () => {
       <DescriptionText>
         I&apos;m an MASc candidate in Electrical and Computer Engineering at
         UBC&apos;s Marine Robotics Lab, where I design, build and deploy robotic
-        systems — from an underwater ROV deployed with the Sc&apos;ianew First
-        Nation to a remotely operated surface vehicle running acoustic ML on
-        edge.
+        systems — from a bio-inspired surface vehicle to a platform for running
+        acoustic ML models on edge.
       </DescriptionText>
       <DescriptionText>
         Before robotics, I spent nearly five years as a professional software

@@ -62,9 +62,6 @@ export interface Project {
   atAGlance: SpecRow[];
   // Case-study sections on the detail page.
   sections: ProjectBodySection[];
-  // "Skills used" — the robotics / IoT / systems-engineering skills
-  // the project demonstrates. Keep these short and skimmable.
-  demonstrates: string[];
   stack: string[];
   media: ProjectMedia;
   links: ProjectLink[];
@@ -100,15 +97,33 @@ export const PROJECTS: Project[] = [
     overview:
       "Listening for vessels from a moving robot means the classifier has to run on the vehicle. Remote sites rarely have the bandwidth to stream raw audio to shore, and analysing it after the deployment is too late to act on. My thesis builds that onboard capability, from benchmarking and compressing acoustic models so they fit on edge hardware to putting them on real vehicles. This fall, Grace Quan and I built a self-contained acoustic classification system for a BlueBoat uncrewed surface vehicle and took it from the bench to a saltwater tank, the ocean at Jericho Beach and the UBC ponds. The work is ongoing, and deployments on the lab's underwater, surface and bio-inspired vehicles are next.",
     atAGlance: [
-      { label: "Role", value: "MASc researcher, thesis lead" },
-      { label: "Lab", value: "UBC Marine Robotics Lab (Dr. Adrien Desjardins)" },
-      { label: "Task", value: "Underwater acoustic vessel detection & classification" },
-      { label: "Onboard compute", value: "NVIDIA Jetson Orin Nano (8 GB) + Raspberry Pi 5" },
-      { label: "Onboard model", value: "EfficientAT CNN, 0.52 M parameters, distilled from DASS-small" },
-      { label: "Testing so far", value: "Bench · saltwater tank · Jericho Beach on a BlueBoat · UBC ponds" },
-      { label: "Data", value: "UniqueShip, DeepShip, DS3500 and ShipsEar hydrophone datasets" },
+      { label: "Role", value: "MASc researcher" },
+      {
+        label: "Lab",
+        value: "UBC Marine Robotics Lab (Dr. Adrien Desjardins)",
+      },
+      {
+        label: "Task",
+        value: "Underwater acoustic vessel detection & classification",
+      },
+      {
+        label: "Onboard compute",
+        value: "NVIDIA Jetson Orin Nano (8 GB) + Raspberry Pi 5",
+      },
+      {
+        label: "Onboard model",
+        value: "EfficientAT CNN, 0.52 M parameters, distilled from DASS-small",
+      },
+      {
+        label: "Testing so far",
+        value:
+          "Bench · saltwater tank · Jericho Beach on a BlueBoat · UBC ponds",
+      },
+      {
+        label: "Data",
+        value: "UniqueShip, DeepShip, DS3500 and ShipsEar hydrophone datasets",
+      },
       { label: "Platforms", value: "USV (deployed) · UUV and BSV (planned)" },
-      { label: "Field system", value: "Built with Grace Quan for a directed studies course" },
     ],
     sections: [
       {
@@ -127,7 +142,8 @@ export const PROJECTS: Project[] = [
             alt: "Inside the sealed enclosure: a Raspberry Pi with audio board, a Sequans cellular modem and an NVIDIA Jetson Orin Nano",
             width: 344,
             height: 459,
-            caption: "Raspberry Pi, cellular modem and Jetson inside the enclosure",
+            caption:
+              "Raspberry Pi, cellular modem and Jetson inside the enclosure",
           },
           {
             type: "image",
@@ -154,7 +170,8 @@ export const PROJECTS: Project[] = [
             alt: "ThingsBoard dashboard showing the current classification, confidence score, signal level, cellular signal, temperatures and class probabilities",
             width: 712,
             height: 298,
-            caption: "The shore-side dashboard: live class, confidence, signal level and temperatures",
+            caption:
+              "The shore-side dashboard: live class, confidence, signal level and temperatures",
           },
         ],
       },
@@ -216,7 +233,8 @@ export const PROJECTS: Project[] = [
             alt: "Spectra of BlueBoat propeller noise at four power levels against background noise, and a bar chart of the level above background",
             width: 712,
             height: 336,
-            caption: "BlueBoat propeller noise in the UBC ponds, at four power levels",
+            caption:
+              "BlueBoat propeller noise in the UBC ponds, at four power levels",
           },
           {
             type: "image",
@@ -244,7 +262,8 @@ export const PROJECTS: Project[] = [
             alt: "Two line charts of test accuracy against model size for EfficientAT students trained head-only, fully fine-tuned and with knowledge distillation",
             width: 712,
             height: 282,
-            caption: "Small distilled students stay close to the 29.5 M-parameter teacher",
+            caption:
+              "Small distilled students stay close to the 29.5 M-parameter teacher",
           },
         ],
       },
@@ -262,7 +281,8 @@ export const PROJECTS: Project[] = [
             alt: "Dot plot showing test accuracy falling on four datasets as the split between training and test gets stricter",
             width: 712,
             height: 409,
-            caption: "Accuracy falls each time the test set shares less with training",
+            caption:
+              "Accuracy falls each time the test set shares less with training",
           },
         ],
       },
@@ -277,13 +297,6 @@ export const PROJECTS: Project[] = [
           "A cascaded pipeline, where a small always-on detector wakes a larger classifier only when needed.",
         ],
       },
-    ],
-    demonstrates: [
-      "Building and field-deploying a self-contained sensing payload",
-      "Real-time ML inference within edge power and thermal limits",
-      "Cellular telemetry to a cloud dashboard, independent of the vehicle",
-      "Staged testing from the bench to the tank to the ocean",
-      "Rigorous evaluation: catching data leakage that inflated results",
     ],
     stack: [
       "PyTorch",
@@ -302,7 +315,8 @@ export const PROJECTS: Project[] = [
       alt: "The BlueBoat with the acoustic enclosure on the water at Jericho Beach, an underwater speaker in the foreground and cargo ships on the horizon",
       width: 712,
       height: 531,
-      caption: "The BlueBoat and its acoustic payload at Jericho Beach, with the underwater speaker in the foreground",
+      caption:
+        "The BlueBoat and its acoustic payload at Jericho Beach, with the underwater speaker in the foreground",
     },
     links: [],
     featured: true,
@@ -326,10 +340,22 @@ export const PROJECTS: Project[] = [
       { label: "Controller", value: "ESP32 (Adafruit HUZZAH32)" },
       { label: "Power", value: "Battery + two BECs" },
       { label: "Mass", value: "3.76 kg" },
-      { label: "Actuation", value: "Servo-driven fluke tail: two joints at first, then one" },
-      { label: "Sensing", value: "BNO085 IMU, servo current and power, camera tracking" },
-      { label: "Operation", value: "Xbox controller or automated test sweeps over Wi-Fi" },
-      { label: "Best results", value: "0.24 m/s top speed; 6.3 J/m lowest cost of transport" },
+      {
+        label: "Actuation",
+        value: "Servo-driven fluke tail: two joints at first, then one",
+      },
+      {
+        label: "Sensing",
+        value: "BNO085 IMU, servo current and power, camera tracking",
+      },
+      {
+        label: "Operation",
+        value: "Xbox controller or automated test sweeps over Wi-Fi",
+      },
+      {
+        label: "Best results",
+        value: "0.24 m/s top speed; 6.3 J/m lowest cost of transport",
+      },
     ],
     sections: [
       {
@@ -385,20 +411,13 @@ export const PROJECTS: Project[] = [
           {
             type: "video",
             src: "/projects/bio-inspired-surface-vehicle/bench_tail.mp4",
-            poster: "/projects/bio-inspired-surface-vehicle/bench_tail_poster.jpg",
+            poster:
+              "/projects/bio-inspired-surface-vehicle/bench_tail_poster.jpg",
             alt: "Tail fin beating in the bench-top test tank, driven from a game controller",
             width: 344,
             height: 194,
             caption: "Bench-top tank, tail driven from the controller",
             loop: true,
-          },
-          {
-            type: "image",
-            src: "/projects/bio-inspired-surface-vehicle/IMG_0774.jpg",
-            alt: "Bench-top test rig with the hull above a glass tank",
-            width: 344,
-            height: 258,
-            caption: "Bench-top test rig",
           },
         ],
       },
@@ -415,12 +434,30 @@ export const PROJECTS: Project[] = [
       },
       {
         heading: "Tail experiments",
-        body: "The first tail had two servos in series. In June the front servo overheated and failed mid-test (the current log caught the spike), so the experiments moved to a single-joint tail. From late June to late July I compared tail size, length and stiffness, and added keel fins.",
+        body: "The first tail was double-articulated, with two servos in series. The front servo carried the load of the whole chain, and in June it overheated and melted mid-test (the current log caught the spike). I simplified the design to a single-joint tail to reduce the load on the servo, and added a temperature sensor inside the waterproof servo case to guard against overheating. From late June to late July I compared tail size, length and stiffness, and added keel fins.",
         bullets: [
           "Long whale tails tapered from 3 mm to 1 mm thick, in high, medium and low stiffness, plus short, small and large versions.",
           "Ran swims down the full length of the tank. Automated runs with an elastic-band reset turned out less reliable at low speeds, so the final data sets were taken run by run.",
           "Found that the servo couldn't complete oscillations above about 2.5 Hz, which capped the beat frequency.",
           "Measured hull drag by pulling the boat with a falling weight on a labmate's low-friction rig. The cleanest run fits about 0.30 N + 3.7 v² N (R² 0.92).",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/bio-inspired-surface-vehicle/burnt-servo.jpg",
+            alt: "The failed front servo with its case opened, showing a scorched circuit board and melted components",
+            width: 400,
+            height: 300,
+            caption: "The front servo after it overheated",
+          },
+          {
+            type: "image",
+            src: "/projects/bio-inspired-surface-vehicle/servo-temperature-sensor.jpg",
+            alt: "The replacement servo in its black waterproof case, with a temperature sensor taped against it",
+            width: 225,
+            height: 300,
+            caption: "Temperature sensor in the servo case",
+          },
         ],
       },
       {
@@ -434,24 +471,44 @@ export const PROJECTS: Project[] = [
         media: [
           {
             type: "image",
+            src: "/projects/bio-inspired-surface-vehicle/medstiff-cot-surface.png",
+            alt: "3D surface of cost of transport against commanded tail angle and beat frequency for the medium-stiffness tail, lowest at small angles and low frequencies",
+            width: 344,
+            height: 356,
+            caption: "Medium-stiffness tail: cost of transport",
+          },
+          {
+            type: "image",
+            src: "/projects/bio-inspired-surface-vehicle/medstiff-speed-surface.png",
+            alt: "3D surface of top speed against commanded tail angle and beat frequency for the medium-stiffness tail, rising toward larger angles and higher frequencies",
+            width: 344,
+            height: 356,
+            caption: "Medium-stiffness tail: top speed",
+          },
+          {
+            type: "image",
             src: "/projects/bio-inspired-surface-vehicle/cot-vs-strouhal.png",
             alt: "Scatter plot of cost of transport against Strouhal number, with a clear minimum near a Strouhal number of 0.2",
             width: 712,
             height: 553,
-            caption: "Medium-stiffness tail: cost of transport is lowest near a Strouhal number of 0.2",
+            caption:
+              "Medium-stiffness tail: cost of transport is lowest near a Strouhal number of 0.2",
           },
         ],
       },
     ],
-    demonstrates: [
-      "Power distribution design (battery, BECs) for a mobile robot",
-      "Embedded integration on an ESP32 with servos and an IMU",
-      "Waterproofing electronics for marine operation",
-      "Building test rigs and iterating on real hardware",
-      "Instrumented experiments: telemetry, tracking and automated parameter sweeps",
-      "Measuring and comparing propulsive efficiency (cost of transport, Strouhal number)",
+    stack: [
+      "ESP32",
+      "Servos",
+      "BNO085 IMU",
+      "Power (BECs)",
+      "Waterproofing",
+      "CAD",
+      "Python",
+      "UDP / Wi-Fi",
+      "NumPy / SciPy",
+      "pandas",
     ],
-    stack: ["ESP32", "Servos", "BNO085 IMU", "Power (BECs)", "Waterproofing", "CAD", "Python", "UDP / Wi-Fi", "NumPy / SciPy", "pandas"],
     media: {
       type: "video",
       src: "/projects/bio-inspired-surface-vehicle/tank_swim.mp4",
@@ -482,10 +539,19 @@ export const PROJECTS: Project[] = [
     atAGlance: [
       { label: "Platform", value: "Blue Robotics BlueBoat USV" },
       { label: "Operation", value: "Remotely operated" },
-      { label: "Payload", value: "Flow-through salinity and flow sensing, 1 L water sampler" },
+      {
+        label: "Payload",
+        value: "Flow-through salinity and flow sensing, 1 L water sampler",
+      },
       { label: "My role", value: "Built the structural deck" },
-      { label: "Team", value: "6 graduate students, supervised by Dr. Adrien Desjardins" },
-      { label: "Tested", value: "Lab tank, then a field deployment at Spanish Banks, Vancouver" },
+      {
+        label: "Team",
+        value: "6 graduate students, supervised by Dr. Adrien Desjardins",
+      },
+      {
+        label: "Tested",
+        value: "Lab tank, then a field deployment at Spanish Banks, Vancouver",
+      },
     ],
     sections: [
       {
@@ -605,13 +671,14 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Requirements-driven mechanical design with hand calculations, then verified by test",
-      "Payload integration on a commercial robotic platform",
-      "Working inside a multi-subsystem team with clear interfaces",
-      "Running field tests and turning failures into a fix list",
+    stack: [
+      "BlueBoat USV",
+      "Structural design",
+      "ESP32",
+      "Raspberry Pi",
+      "Sensor integration",
+      "Field testing",
     ],
-    stack: ["BlueBoat USV", "Structural design", "ESP32", "Raspberry Pi", "Sensor integration", "Field testing"],
     media: {
       type: "image",
       src: "/projects/water-quality-usv/deploy_boat_water.jpg",
@@ -641,7 +708,11 @@ export const PROJECTS: Project[] = [
       { label: "Platform", value: "Blue Robotics BlueROV (tethered)" },
       { label: "Partner", value: "Sc'ianew First Nation" },
       { label: "Mission", value: "Sea urchin population monitoring" },
-      { label: "Field certs", value: "ROC(M) VHF radio · Pleasure Craft Operator Card · Wilderness First Aid" },
+      {
+        label: "Field certs",
+        value:
+          "ROC(M) VHF radio · Pleasure Craft Operator Card · Wilderness First Aid",
+      },
     ],
     sections: [
       {
@@ -713,11 +784,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Vehicle assembly and checkout before deployment",
-      "Real field operations with an external partner",
-      "Marine field readiness (VHF radio, boating and first-aid certifications)",
-    ],
     stack: ["BlueROV", "Field ops", "Subsea"],
     media: {
       type: "image",
@@ -748,7 +814,10 @@ export const PROJECTS: Project[] = [
       { label: "Vehicle", value: "375 g single-bladed helicopter" },
       { label: "Role", value: "Research Assistant (avionics)" },
       { label: "Flight computer", value: "Arduino Nano" },
-      { label: "Sensors", value: "MPU-9250 9-axis IMU (accelerometer, gyroscope, magnetometer)" },
+      {
+        label: "Sensors",
+        value: "MPU-9250 9-axis IMU (accelerometer, gyroscope, magnetometer)",
+      },
       { label: "Telemetry", value: "HC-05 Bluetooth to a laptop, about 40 Hz" },
       { label: "Outcome", value: "Successful test flight, August 2020" },
     ],
@@ -763,7 +832,8 @@ export const PROJECTS: Project[] = [
         media: [
           {
             type: "placeholder",
-            placeholderLabel: "Diagram or photo: the avionics board and its sensors",
+            placeholderLabel:
+              "Diagram or photo: the avionics board and its sensors",
             width: 712,
             height: 300,
           },
@@ -798,14 +868,15 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Flight avionics design, from board to firmware",
-      "IMU calibration, sensor fusion and attitude estimation",
-      "Interrupt-driven embedded firmware",
-      "Control of an unconventional vehicle",
-      "Real-time telemetry and test automation",
+    stack: [
+      "Arduino Nano",
+      "C/C++",
+      "MPU-9250 IMU",
+      "Mahony filter",
+      "HC-05 Bluetooth",
+      "Python",
+      "pySerial",
     ],
-    stack: ["Arduino Nano", "C/C++", "MPU-9250 IMU", "Mahony filter", "HC-05 Bluetooth", "Python", "pySerial"],
     media: {
       type: "video",
       src: "/projects/monocopter_testflight.mp4",
@@ -835,9 +906,20 @@ export const PROJECTS: Project[] = [
       "The da Vinci Surgical System is normally teleoperated by a surgeon. The da Vinci Research Kit (dVRK) opens it up so researchers can write their own control software. Our four-person team set out to make it pick up a small foam cube and place it on a target on its own, using only its endoscopic camera to see the scene. We also tried to build a simulator of the robot so future controllers could be developed and trained safely before touching the hardware.",
     atAGlance: [
       { label: "Robot", value: "da Vinci Classic with the dVRK, at UBC's RCL" },
-      { label: "Team", value: "Patrick Chen, Michael Frew, Dominic Klukas, Griffin Staples" },
-      { label: "My role", value: "Isaac Sim integration, custom ArUco hand-eye calibration, calibration and controller troubleshooting" },
-      { label: "Perception", value: "Endoscope stereo camera, ArUco markers; markerless tracking explored" },
+      {
+        label: "Team",
+        value: "Patrick Chen, Michael Frew, Dominic Klukas, Griffin Staples",
+      },
+      {
+        label: "My role",
+        value:
+          "Isaac Sim integration, custom ArUco hand-eye calibration, calibration and controller troubleshooting",
+      },
+      {
+        label: "Perception",
+        value:
+          "Endoscope stereo camera, ArUco markers; markerless tracking explored",
+      },
       { label: "Simulators", value: "NVIDIA Isaac Sim, CoppeliaSim" },
       { label: "Result", value: "40.6% success over 32 runs (ArUco tracking)" },
     ],
@@ -960,20 +1042,22 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Camera-to-robot calibration and coordinate transforms on real hardware",
-      "Integrating perception, control and safety limits through one interface",
-      "Simulation setup (Isaac Sim, CoppeliaSim, ROS 2) and debugging robot models",
-      "Honest evaluation: measuring success rate and error over repeated trials",
+    stack: [
+      "Python",
+      "ROS 2",
+      "dVRK",
+      "ArUco",
+      "NVIDIA Isaac Sim",
+      "CoppeliaSim",
     ],
-    stack: ["Python", "ROS 2", "dVRK", "ArUco", "NVIDIA Isaac Sim", "CoppeliaSim"],
     media: {
       type: "image",
       src: "/projects/davinci-pick-and-place/System_Setup.jpg",
       alt: "Experimental setup: the PSM gripper, a red foam cube and an ArUco target on a cardboard platform, seen with the ECM camera above",
       width: 712,
       height: 527,
-      caption: "Setup: PSM gripper, cube, ArUco target and endoscopic camera (ECM)",
+      caption:
+        "Setup: PSM gripper, cube, ArUco target and endoscopic camera (ECM)",
     },
     links: [
       {
@@ -998,7 +1082,11 @@ export const PROJECTS: Project[] = [
       "Swimming animals are efficient, agile and quiet, which is why a fish-like autonomous underwater vehicle is attractive. But a swimmer that moves by beating its tail has no off-the-shelf controller. In this project I modelled a 2D swimmer with a jointed tail, built a nonlinear simulator for it, linearized it into a state-space model, and designed LQR controllers for its forward speed and heading.",
     atAGlance: [
       { label: "Context", value: "MECH 509 course project, solo" },
-      { label: "Model", value: "2D swimmer with an n-link tail; fluid forces from blade element theory" },
+      {
+        label: "Model",
+        value:
+          "2D swimmer with an n-link tail; fluid forces from blade element theory",
+      },
       { label: "Inputs", value: "Tail-beat frequency, steering bias" },
       { label: "Controller", value: "LQR (speed, then speed + heading)" },
       { label: "Tools", value: "Python" },
@@ -1045,7 +1133,8 @@ export const PROJECTS: Project[] = [
             alt: "Animation comparing the linear model's position with the oscillating nonlinear swimmer",
             width: 712,
             height: 147,
-            caption: "Linear model (red line) tracking the oscillating nonlinear swimmer",
+            caption:
+              "Linear model (red line) tracking the oscillating nonlinear swimmer",
           },
         ],
       },
@@ -1084,11 +1173,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Deriving and simulating the dynamics of an unconventional robot",
-      "Linearization, controllability and stability analysis",
-      "LQR design and validation against the full nonlinear model",
-    ],
     stack: ["Python", "State-space control", "LQR", "Simulation"],
     media: {
       type: "image",
@@ -1117,8 +1201,14 @@ export const PROJECTS: Project[] = [
       { label: "Context", value: "MECH 521 course project, solo" },
       { label: "Inspiration", value: "Radial gills under a mushroom cap" },
       { label: "Tools", value: "SolidWorks, SolidWorks Flow Simulation" },
-      { label: "Conditions", value: "Water at 20 °C, 100 W from a silicon chip, Re 10–100" },
-      { label: "Result", value: "Up to 34% lower thermal resistance than pin-fin" },
+      {
+        label: "Conditions",
+        value: "Water at 20 °C, 100 W from a silicon chip, Re 10–100",
+      },
+      {
+        label: "Result",
+        value: "Up to 34% lower thermal resistance than pin-fin",
+      },
     ],
     sections: [
       {
@@ -1199,11 +1289,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Thermal design for electronics and sensors",
-      "Simulation-driven design comparison against a baseline",
-      "Designing for manufacturability, not just performance",
-    ],
     stack: ["SolidWorks", "CFD / conjugate heat transfer", "MEMS fabrication"],
     media: {
       type: "image",
@@ -1231,7 +1316,10 @@ export const PROJECTS: Project[] = [
     atAGlance: [
       { label: "Role", value: "Machine Learning Research Assistant" },
       { label: "Partner", value: "UBC urology lab" },
-      { label: "Data", value: "TODO: dataset size / source (as much as you can share)" },
+      {
+        label: "Data",
+        value: "TODO: dataset size / source (as much as you can share)",
+      },
       { label: "Models", value: "TODO: model types and explainability method" },
     ],
     sections: [
@@ -1254,11 +1342,6 @@ export const PROJECTS: Project[] = [
         heading: "Results",
         bullets: ["TODO: Key metric(s) and what the explanations revealed."],
       },
-    ],
-    demonstrates: [
-      "Careful model evaluation on real-world data",
-      "Explainability, the same discipline needed for trustworthy diagnostics and fault detection",
-      "Working with domain experts outside engineering",
     ],
     stack: ["Explainable ML", "Model evaluation"],
     media: {
@@ -1283,12 +1366,31 @@ export const PROJECTS: Project[] = [
     overview:
       "Cuff monitors are bulky, inflate over and over, and usually capture only a single day. For my Engineering Physics thesis, an eight-month research and design project, I designed a wristband that measures blood pressure optically every 20 minutes, day and night, with no cuff. I compared four cuffless sensing methods, specified the hardware down to a $44 parts list, and wrote the Python pipeline that cleans the optical signal, extracts its features and predicts blood pressure with a neural network.",
     atAGlance: [
-      { label: "Context", value: "8-month design thesis, Queen's Engineering Physics" },
-      { label: "Sensing", value: "Reflectance PPG: 940 nm LED and two photodiodes over the radial artery" },
-      { label: "Data", value: "653 PPG recordings from 219 patients (open PPG-BP dataset)" },
-      { label: "Model", value: "Keras network, two hidden layers (17 and 12 nodes)" },
-      { label: "Error", value: "Diastolic 8.2 ± 6.8 mmHg, systolic 13.3 ± 11.3 mmHg" },
-      { label: "Design budget", value: "About $44 in parts, 2.2 mW average, ~5 days per charge" },
+      {
+        label: "Context",
+        value: "8-month design thesis, Queen's Engineering Physics",
+      },
+      {
+        label: "Sensing",
+        value:
+          "Reflectance PPG: 940 nm LED and two photodiodes over the radial artery",
+      },
+      {
+        label: "Data",
+        value: "653 PPG recordings from 219 patients (open PPG-BP dataset)",
+      },
+      {
+        label: "Model",
+        value: "Keras network, two hidden layers (17 and 12 nodes)",
+      },
+      {
+        label: "Error",
+        value: "Diastolic 8.2 ± 6.8 mmHg, systolic 13.3 ± 11.3 mmHg",
+      },
+      {
+        label: "Design budget",
+        value: "About $44 in parts, 2.2 mW average, ~5 days per charge",
+      },
     ],
     sections: [
       {
@@ -1328,7 +1430,8 @@ export const PROJECTS: Project[] = [
             alt: "Raw PPG pulse with a Savitzky–Golay filtered curve that follows the peak and a moving average curve that flattens it",
             width: 712,
             height: 526,
-            caption: "Savitzky–Golay (black) keeps the peak that the moving average (red) flattens",
+            caption:
+              "Savitzky–Golay (black) keeps the peak that the moving average (red) flattens",
           },
         ],
       },
@@ -1351,7 +1454,8 @@ export const PROJECTS: Project[] = [
             alt: "Mean absolute error against training epoch for the systolic and diastolic networks, with train and validation curves",
             width: 712,
             height: 268,
-            caption: "Training and validation error: systolic (left), diastolic (right)",
+            caption:
+              "Training and validation error: systolic (left), diastolic (right)",
           },
         ],
       },
@@ -1365,14 +1469,15 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Choosing a sensing method against design requirements",
-      "Biomedical signal processing: filtering and peak and feature detection",
-      "Training and tuning a neural network regression model",
-      "Power, storage and cost budgeting for a wearable",
-      "Designing to a medical device standard (AAMI)",
+    stack: [
+      "Python",
+      "NumPy",
+      "SciPy",
+      "pandas",
+      "Keras / TensorFlow",
+      "Matplotlib",
+      "Optical sensing (PPG)",
     ],
-    stack: ["Python", "NumPy", "SciPy", "pandas", "Keras / TensorFlow", "Matplotlib", "Optical sensing (PPG)"],
     media: {
       type: "image",
       src: "/projects/blood-pressure-monitor/sensor-layout.png",
@@ -1408,9 +1513,15 @@ export const PROJECTS: Project[] = [
     overview:
       "ethicsAI is a UBC project building an LLM-powered retrieval-augmented generation (RAG) application for teaching ethics to engineering students. I work on it as a software engineer alongside my MASc research.",
     atAGlance: [
-      { label: "Role", value: "Graduate Academic Assistant – Software Engineer" },
+      {
+        label: "Role",
+        value: "Graduate Academic Assistant – Software Engineer",
+      },
       { label: "Organization", value: "University of British Columbia" },
-      { label: "Application", value: "LLM-powered RAG tool for engineering ethics teaching" },
+      {
+        label: "Application",
+        value: "LLM-powered RAG tool for engineering ethics teaching",
+      },
     ],
     sections: [
       {
@@ -1421,7 +1532,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: ["LLM and RAG application development"],
     stack: ["LLMs", "RAG"],
     media: {
       type: "image",
@@ -1449,7 +1559,10 @@ export const PROJECTS: Project[] = [
       { label: "Role", value: "Senior Software Engineer, sole developer" },
       { label: "Scope", value: "The company's backend" },
       { label: "Endpoint latency", value: "Up to 80% lower" },
-      { label: "Tests", value: "Coverage +10% · run time −60% · heap usage −75%" },
+      {
+        label: "Tests",
+        value: "Coverage +10% · run time −60% · heap usage −75%",
+      },
     ],
     sections: [
       {
@@ -1466,11 +1579,6 @@ export const PROJECTS: Project[] = [
           "Cut total test run time by 60% and heap usage by 75%.",
         ],
       },
-    ],
-    demonstrates: [
-      "Owning a production backend end to end",
-      "Asynchronous messaging design",
-      "Test infrastructure and performance work",
     ],
     stack: ["Google Cloud", "Pub/Sub", "Test infrastructure"],
     media: {
@@ -1497,7 +1605,10 @@ export const PROJECTS: Project[] = [
       "At Properly I led the move of the codebase to TypeScript, from writing the standards to supporting its adoption across the company. I also built a notification management system and organized the cross-team meetings that started several refactoring efforts.",
     atAGlance: [
       { label: "Role", value: "Intermediate Software Developer" },
-      { label: "Language migration", value: "TypeScript, adopted company-wide" },
+      {
+        label: "Language migration",
+        value: "TypeScript, adopted company-wide",
+      },
       { label: "Notification settings", value: "Support requests eliminated" },
     ],
     sections: [
@@ -1520,10 +1631,6 @@ export const PROJECTS: Project[] = [
           "Organized and co-chaired cross-team meetings that launched multiple refactoring initiatives.",
         ],
       },
-    ],
-    demonstrates: [
-      "Leading a codebase-wide migration",
-      "Coordinating work across teams",
     ],
     stack: ["TypeScript", "JavaScript"],
     media: {
@@ -1549,10 +1656,19 @@ export const PROJECTS: Project[] = [
     overview:
       "MicroPREP is Canadian lab-on-a-chip technology from the National Research Council Canada and the Canadian Space Agency. It isolates DNA, proteins or rare cells from small blood samples (0.05–0.3 mL) by spinning them through microfluidic chips. The CSA contracted MDA to build a dedicated centrifuge so MicroPREP can run on the International Space Station. At MDA I developed the centrifuge's control software and the GUI used to operate it.",
     atAGlance: [
-      { label: "Role", value: "Junior Member of Technical Staff – Software Development" },
-      { label: "Hardware", value: "Dedicated centrifuge for MicroPREP, built for the ISS" },
+      {
+        label: "Role",
+        value: "Junior Member of Technical Staff – Software Development",
+      },
+      {
+        label: "Hardware",
+        value: "Dedicated centrifuge for MicroPREP, built for the ISS",
+      },
       { label: "Customer", value: "Canadian Space Agency" },
-      { label: "Partners", value: "NRC (MicroPREP chips), Starfish Medical (ISS adaptation)" },
+      {
+        label: "Partners",
+        value: "NRC (MicroPREP chips), Starfish Medical (ISS adaptation)",
+      },
     ],
     sections: [
       {
@@ -1569,15 +1685,11 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "High-reliability control software for flight hardware",
-      "Operator interface design",
-      "Ground and flight network architecture",
-    ],
     stack: ["Control software", "GUI development", "Network architecture"],
     media: {
       type: "placeholder",
-      placeholderLabel: "Photo of the MicroPREP centrifuge or its operator GUI (check MDA/CSA rules before publishing)",
+      placeholderLabel:
+        "Photo of the MicroPREP centrifuge or its operator GUI (check MDA/CSA rules before publishing)",
       width: 1200,
       height: 750,
     },
@@ -1618,10 +1730,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: [
-      "Shipping and running a complete system for real users",
-      "Backend and data-pipeline design",
-    ],
     stack: ["Python", "FastAPI", "Next.js", "TypeScript", "LLMs"],
     media: {
       type: "image",
@@ -1657,7 +1765,6 @@ export const PROJECTS: Project[] = [
         ],
       },
     ],
-    demonstrates: ["Search over high-dimensional data", "Full-stack delivery"],
     stack: ["Python", "FastAPI", "Next.js", "TypeScript"],
     media: {
       type: "image",

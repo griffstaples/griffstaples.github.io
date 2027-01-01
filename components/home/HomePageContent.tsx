@@ -13,7 +13,6 @@ import {
   LinkedInIcon,
 } from "components/global/Attributions";
 import IntroSection from "./about/IntroSection";
-import AtAGlance from "./about/AtAGlance";
 import SkillsSection from "./about/SkillsSection";
 
 const PageWrapper = styled.div`
@@ -38,7 +37,6 @@ const HomePageContent: React.FC = () => {
       <ContentWrapper>
         <Header />
         <IntroSection />
-        <AtAGlance />
         <ProjectSection />
         <Divider />
         <SkillsSection />

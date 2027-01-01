@@ -213,28 +213,6 @@ const StyledVideo = styled.video`
   height: auto;
 `;
 
-const DemonstratesList = styled.ul`
-  margin: 0 0 20px;
-  padding: 0;
-  list-style: none;
-`;
-
-const DemonstratesItem = styled.li`
-  font-size: 15px;
-  line-height: 1.6;
-  color: ${Colours.TextRegular};
-  padding: 8px 0 8px 22px;
-  position: relative;
-
-  &::before {
-    content: "→";
-    position: absolute;
-    left: 0;
-    color: ${Colours.NeonBlue};
-    font-family: ${sourceCodePro.style.fontFamily};
-  }
-`;
-
 const StackTagList = styled(TagList)`
   margin-bottom: 28px;
 
@@ -403,15 +381,6 @@ export const ProjectDetailLayout: React.FC<Props> = ({ project, previous, next }
             </Block>
           );
         })}
-
-        <Block>
-          <Label>Skills used</Label>
-          <DemonstratesList>
-            {project.demonstrates.map((item) => (
-              <DemonstratesItem key={item}>{item}</DemonstratesItem>
-            ))}
-          </DemonstratesList>
-        </Block>
 
         <Block>
           <Label>Stack</Label>
