@@ -4,8 +4,9 @@
  * or simulation code.
  *
  * Station copy is pulled from data/projects.ts by slug, so the game stays in
- * sync with the project pages. Reorder or replace STATION_PICKS to change the
- * mission.
+ * sync with the project pages. STATION_PICKS mirrors the homepage's
+ * "Selected work" (components/home/projects/ProjectSection.tsx), in the same
+ * order. Reorder or replace them to change the mission.
  */
 import { PROJECTS, Project, ProjectMedia } from "data/projects";
 import { ComponentId, ControllerId, WireKind } from "./types";
@@ -42,9 +43,9 @@ const STATION_PICKS: StationPick[] = [
     position: [-18, 46],
   },
   {
-    slug: "underwater-rov",
-    kicker: "Field deployment",
-    factLabels: ["Platform", "Partner", "Field certs"],
+    slug: "water-quality-usv",
+    kicker: "Team project · Field-deployed",
+    factLabels: ["Platform", "My role", "Tested"],
     sensor: "hydrophone",
     position: [-4, 74],
   },
@@ -56,11 +57,9 @@ const STATION_PICKS: StationPick[] = [
     position: [24, 88],
   },
   {
-    slug: "mda-microprep",
-    kicker: "Space hardware · Industry",
-    factLabels: ["Hardware", "Customer", "Partners"],
-    result:
-      "High-reliability control software and operator GUI for a centrifuge built for the International Space Station.",
+    slug: "monocopter",
+    kicker: "Flight avionics · Firmware",
+    factLabels: ["Vehicle", "Flight computer", "Outcome"],
     sensor: "hydrophone",
     position: [44, 62],
   },

@@ -332,7 +332,7 @@ export const PROJECTS: Project[] = [
     teaser:
       "A 3.8 kg surface vehicle that swims with a servo-driven, whale-style tail instead of a propeller. I designed and built it end to end, then built the telemetry and tracking to measure its speed and efficiency across a series of tail designs.",
     result:
-      "Built end to end and tank-tested: up to 0.24 m/s, best cost of transport 6.3 J/m.",
+      "Built end to end and tank-tested: up to 0.24 m/s, best cost of transport 1.67 J/(kg·m).",
     overview:
       "Most small surface vehicles push themselves along with a propeller. This one swims with a tail fin shaped like a whale's fluke, driven by servos beneath the hull. I designed and built the vehicle end to end: the mechanical structure, the waterproofing, and the power and electronics integration. Then I calibrated its servos and IMU, first on a bench-top test tank and then in the lab's water tank. Over the summer I logged more than 1,000 instrumented runs there, measuring speed and energy use for each tail design, beat frequency and amplitude.",
     atAGlance: [
@@ -354,7 +354,7 @@ export const PROJECTS: Project[] = [
       },
       {
         label: "Best results",
-        value: "0.24 m/s top speed; 6.3 J/m lowest cost of transport",
+        value: "0.24 m/s top speed; 1.67 J/(kg·m) lowest cost of transport",
       },
     ],
     sections: [
@@ -464,7 +464,7 @@ export const PROJECTS: Project[] = [
         heading: "Results",
         bullets: [
           "Top speed: 0.24 m/s, with the normal tail and keel fins beating at 2 Hz and 20°.",
-          "Most efficient: the medium-stiffness long tail, at 6.28 J/m (0.7 Hz, 10°). The stiff and soft versions of the same tail both needed about 8.1 J/m.",
+          "Most efficient: the medium-stiffness long tail, at 1.67 J/(kg·m) (0.7 Hz, 10°). The stiff and soft versions of the same tail both needed about 2.15 J/(kg·m).",
           "Stiffness matters: the stiff tail reached 0.21 m/s, while the soft tail managed only 0.06 m/s.",
           "Efficiency peaked at Strouhal numbers near 0.2, close to the range where swimming animals cruise.",
         ],
@@ -1297,58 +1297,6 @@ export const PROJECTS: Project[] = [
       width: 600,
       height: 446,
       caption: "Simplified mushroom-gill heat sink",
-    },
-    links: [],
-    featured: false,
-  },
-  {
-    slug: "kidney-transplant-ml",
-    title: "Explainable ML for Kidney Transplant Outcomes",
-    shortTitle: "Kidney transplant ML",
-    status: "Research",
-    period: "Jan – Apr 2025",
-    category: "research",
-    metaLine: "Machine Learning Research Assistant, UBC, with the urology lab",
-    teaser:
-      "Built explainable ML models with UBC's urology lab to predict negative outcomes after kidney transplants.",
-    overview:
-      "In a clinical setting a prediction is only useful if people can see why it was made. Working with UBC's urology lab, I built explainable machine learning models to predict negative outcomes after kidney transplants, so that each prediction comes with the factors behind it.",
-    atAGlance: [
-      { label: "Role", value: "Machine Learning Research Assistant" },
-      { label: "Partner", value: "UBC urology lab" },
-      {
-        label: "Data",
-        value: "TODO: dataset size / source (as much as you can share)",
-      },
-      { label: "Models", value: "TODO: model types and explainability method" },
-    ],
-    sections: [
-      {
-        heading: "Approach",
-        bullets: [
-          "Built explainable ML models to predict negative outcomes after kidney transplants.",
-          "TODO: How the models were evaluated and validated.",
-        ],
-        media: [
-          {
-            type: "placeholder",
-            placeholderLabel: "Chart: feature importance / explanation plot",
-            width: 712,
-            height: 300,
-          },
-        ],
-      },
-      {
-        heading: "Results",
-        bullets: ["TODO: Key metric(s) and what the explanations revealed."],
-      },
-    ],
-    stack: ["Explainable ML", "Model evaluation"],
-    media: {
-      type: "placeholder",
-      placeholderLabel: "Hero image: model explanation figure",
-      width: 712,
-      height: 360,
     },
     links: [],
     featured: false,
