@@ -4,7 +4,6 @@ import { sourceCodePro } from "styles/Fonts";
 import { Breakpoints } from "styles/Breakpoints";
 
 const STATS: Array<{ value: string; label: string }> = [
-  { value: "2", label: "Vehicles fielded since 2025" },
   { value: "91.3%", label: "Graduate average, UBC ECE" },
   { value: "$83,500", label: "Fellowships & research awards" },
   { value: "5 yrs", label: "Production software, incl. ISS" },
@@ -12,26 +11,31 @@ const STATS: Array<{ value: string; label: string }> = [
 
 const Strip = styled.div`
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   border-bottom: 1px solid ${Colours.GunMetalBlue};
   margin: 32px 0 54px;
-
-  @media (min-width: ${Breakpoints.medium}) {
-    grid-template-columns: repeat(4, 1fr);
-  }
 `;
 
 const Cell = styled.div`
-  padding: 20px 20px 20px 0;
+  padding: 20px 6px;
   border-top: 1px solid ${Colours.GunMetalBlue};
+  text-align: center;
+
+  @media (min-width: ${Breakpoints.small}) {
+    padding: 20px 10px;
+  }
 `;
 
 const Value = styled.div`
-  font-size: 21px;
+  font-size: 19px;
   font-weight: 700;
   line-height: 1;
   color: ${Colours.TextRegular};
   font-variant-numeric: tabular-nums;
+
+  @media (min-width: ${Breakpoints.small}) {
+    font-size: 21px;
+  }
 `;
 
 const Label = styled.div`

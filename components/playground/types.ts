@@ -16,7 +16,7 @@ export type ComponentId =
   | "camera"
   | "hydrophone";
 
-export type ControllerId = "pid" | "pursuit" | "bangbang" | "teleop";
+export type ControllerId = "pid" | "teleop";
 
 export interface ControllerConfig {
   id: ControllerId;

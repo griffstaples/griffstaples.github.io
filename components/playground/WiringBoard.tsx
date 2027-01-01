@@ -144,7 +144,6 @@ const labelPlacement = (p: Point & { side: PortSide }, portrait: boolean) => {
 
 interface Props {
   connected: Set<string>;
-  hint: ConnectionDef | null;
   onConnect: (def: ConnectionDef) => void;
   onMistake: (text: string, smoke: boolean) => void;
   onHover: (id: ComponentId | null) => void;
@@ -161,7 +160,6 @@ interface DragState {
 
 export const WiringBoard: React.FC<Props> = ({
   connected,
-  hint,
   onConnect,
   onMistake,
   onHover,
@@ -256,7 +254,6 @@ export const WiringBoard: React.FC<Props> = ({
   connected.forEach((key) => key.split("|").forEach((p) => connectedPorts.add(p)));
   const connectedNodes = new Set<ComponentId>();
   connectedPorts.forEach((p) => connectedNodes.add(PORT_BY_ID[p].node));
-  const hintPorts = hint ? new Set([hint.a, hint.b]) : new Set<string>();
 
   const dragFrom = drag ? PORT_BY_ID[drag.from] : null;
   const dragGeom = drag ? geom(drag.from) : null;
@@ -381,7 +378,7 @@ export const WiringBoard: React.FC<Props> = ({
           const c = colourFor(p.kind);
           const isConnected = connectedPorts.has(p.id);
           const isArmed = armed === p.id || drag?.from === p.id;
-          const pulsing = hintPorts.has(p.id) || isArmed;
+          const pulsing = isArmed;
           const lbl = labelPlacement(p, portrait);
           return (
             <g

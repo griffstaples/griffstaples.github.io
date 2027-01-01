@@ -596,10 +596,19 @@ const buildChest = (dot: THREE.Texture) => {
   // The lid hinges along the back edge.
   const lid = new THREE.Group();
   lid.position.set(0, 0.45, -0.3);
-  const lidMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12, 1, false, 0, Math.PI), wood);
-  lidMesh.rotation.z = Math.PI / 2;
-  lidMesh.position.z = 0.3;
-  lid.add(lidMesh);
+  const lidGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 12, 1, false, 0, Math.PI);
+  const lidMesh = new THREE.Mesh(lidGeo, wood);
+  // The lid is a hollow half-cylinder: paint its inside too, in darker wood,
+  // or the open lid is see-through from below.
+  const lidInside = new THREE.Mesh(
+    lidGeo,
+    new THREE.MeshStandardMaterial({ color: "#3a2412", roughness: 0.9, side: THREE.BackSide })
+  );
+  for (const m of [lidMesh, lidInside]) {
+    m.rotation.z = Math.PI / 2;
+    m.position.z = 0.3;
+    lid.add(m);
+  }
   root.add(lid);
   // Someone zip-tied a pinger to it.
   const pinger = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.28, 10), new THREE.MeshStandardMaterial({ color: "#1d2427" }));
@@ -1237,7 +1246,7 @@ export class World {
   private visited: boolean[];
   private holding = false;
   private completed = false;
-  // Start of the current leg (for pure pursuit and cross-track error).
+  // Start of the current leg (for cross-track error).
   private legFrom = { x: 0, z: 0 };
   private announcedNear = new Set<number>();
   private nextBeaconPing = 0;
@@ -1590,7 +1599,7 @@ export class World {
     this.buoys.forEach((b) => b.label.classList.remove("visited", "active"));
     this.resetSecret();
     this.setPhase("run");
-    const name = { pid: `PID (Kp=${cfg.kp.toFixed(1)}, Kd=${cfg.kd.toFixed(1)})`, pursuit: "pure pursuit", bangbang: "bang-bang", teleop: "manual" }[cfg.id];
+    const name = { pid: `PID (Kp=${cfg.kp.toFixed(1)}, Kd=${cfg.kd.toFixed(1)})`, teleop: "manual" }[cfg.id];
     this.emit({ type: "log", text: `Mission armed. Controller: ${name}.`, level: "ok" });
     if (cfg.id !== "teleop") {
       this.emit({ type: "log", text: `Waypoint 1/${this.stations.length}: ${this.stations[0].shortTitle}.` });

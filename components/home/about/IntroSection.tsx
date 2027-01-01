@@ -112,18 +112,19 @@ export const IntroSection: React.FC = () => {
       </Headline>
       <DescriptionText>
         I&apos;m an MASc candidate in Electrical and Computer Engineering at
-        UBC&apos;s Marine Robotics Lab, where I design, build and
-        field-deploy robotic systems — from an underwater ROV fielded with
-        the Sc&apos;ianew First Nation to a bio-inspired surface vehicle.
+        UBC&apos;s Marine Robotics Lab, where I design, build and deploy robotic
+        systems — from an underwater ROV deployed with the Sc&apos;ianew First
+        Nation to a remotely operated surface vehicle running acoustic ML on
+        edge.
       </DescriptionText>
       <DescriptionText>
-        Before robotics, I spent nearly five years as a professional
-        software developer across aerospace, FinTech and PropTech, including
-        flight control software for a centrifuge on the ISS.
+        Before robotics, I spent nearly five years as a professional software
+        developer across aerospace, FinTech and PropTech.
       </DescriptionText>
       <DescriptionText>
-        I&apos;m a born and raised Vancouverite, and I&apos;m currently
-        seeking hands-on robotics roles — open to field work.
+        I&apos;m a born and raised Vancouverite, and I&apos;m currently seeking
+        roles in robotics and systems engineering. I&apos;m open to field work
+        and getting my hands dirty!
       </DescriptionText>
       <CtaRow>
         <PrimaryCta type="button" onClick={() => scrollToId("project-title")}>

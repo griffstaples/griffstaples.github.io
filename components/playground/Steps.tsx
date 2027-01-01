@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef } from "react";
 import styled, { css } from "styled-components";
 import { Colours } from "styles/Colours";
 import { Breakpoints } from "styles/Breakpoints";
@@ -31,7 +31,10 @@ export interface LogLine {
 
 // ───────────────────────── Shared chrome ─────────────────────────
 
-export const StepPanel = styled(Panel)<{ $wide?: boolean; $fullOnNarrow?: boolean }>`
+export const StepPanel = styled(Panel)<{
+  $wide?: boolean;
+  $fullOnNarrow?: boolean;
+}>`
   position: absolute;
   z-index: 5;
   left: 8px;
@@ -352,10 +355,10 @@ export const BuildStep: React.FC<BuildStepProps> = ({
   onBack,
   onNext,
 }) => {
-  const [hint, setHint] = useState<ConnectionDef | null>(null);
-  const missing = CONNECTIONS.filter((c) => !connected.has(connectionKey(c.a, c.b)));
+  const missing = CONNECTIONS.filter(
+    (c) => !connected.has(connectionKey(c.a, c.b)),
+  );
   const done = missing.length === 0;
-  const activeHint = hint && !connected.has(connectionKey(hint.a, hint.b)) ? hint : null;
 
   return (
     <StepPanel $wide $fullOnNarrow>
@@ -365,22 +368,27 @@ export const BuildStep: React.FC<BuildStepProps> = ({
       </PhoneHidden>
       <BuildLede>
         <WideOnly>
-          A small autonomous survey boat, close to the ones I build. Drag (or
-          tap) from port to port to run a wire. Get one wrong and you&apos;ll
-          find out why.
+          Drag (or tap) from port to port below to wire up our small autonomous
+          survey boat.
         </WideOnly>
-        <NarrowOnly>Tap one port, then another, to run a wire. Orange is power, blue is signal.</NarrowOnly>
+        <NarrowOnly>
+          Tap one port, then another, to run a wire. Orange is power, blue is
+          signal.
+        </NarrowOnly>
       </BuildLede>
       <PhoneHidden>
         <Legend>
-          <span style={{ "--c": POWER_COLOUR } as React.CSSProperties}>power</span>
-          <span style={{ "--c": Colours.NeonBlue } as React.CSSProperties}>signal / data</span>
+          <span style={{ "--c": POWER_COLOUR } as React.CSSProperties}>
+            power
+          </span>
+          <span style={{ "--c": Colours.NeonBlue } as React.CSSProperties}>
+            signal / data
+          </span>
         </Legend>
       </PhoneHidden>
       <BoardArea>
         <WiringBoard
           connected={connected}
-          hint={activeHint}
           onConnect={onConnect}
           onMistake={onMistake}
           onHover={onHover}
@@ -392,7 +400,9 @@ export const BuildStep: React.FC<BuildStepProps> = ({
           <GoalList>
             {GOALS.map((g) => {
               const conns = CONNECTIONS.filter((c) => c.goal === g.id);
-              const ok = conns.every((c) => connected.has(connectionKey(c.a, c.b)));
+              const ok = conns.every((c) =>
+                connected.has(connectionKey(c.a, c.b)),
+              );
               return (
                 <Goal key={g.id} $done={ok}>
                   {g.label}
@@ -411,13 +421,15 @@ export const BuildStep: React.FC<BuildStepProps> = ({
           <GhostButton type="button" onClick={onBack} aria-label="Back">
             ←<WideOnly> Back</WideOnly>
           </GhostButton>
-          <SmallButton type="button" disabled={done} onClick={() => setHint(missing[0] ?? null)}>
-            Hint
-          </SmallButton>
           <SmallButton type="button" disabled={done} onClick={onAutoWire}>
             Auto-wire<WideOnly> it for me</WideOnly>
           </SmallButton>
-          <SmallButton type="button" disabled={connected.size === 0} onClick={onReset} aria-label="Reset">
+          <SmallButton
+            type="button"
+            disabled={connected.size === 0}
+            onClick={onReset}
+            aria-label="Reset"
+          >
             <WideOnly>Reset</WideOnly>
             <NarrowOnly>↺</NarrowOnly>
           </SmallButton>
@@ -448,16 +460,20 @@ const CardGrid = styled.div`
   }
 `;
 
-const Card = styled.button<{ $selected: boolean; $warn?: boolean }>`
+const Card = styled.button<{ $selected: boolean }>`
   text-align: left;
   font: inherit;
   color: inherit;
   cursor: pointer;
   padding: 14px 14px 12px;
   border-radius: 8px;
-  background: ${(p) => (p.$selected ? "rgba(0, 239, 255, 0.08)" : "rgba(255,255,255,0.02)")};
-  border: 1px solid ${(p) => (p.$selected ? Colours.NeonBlue : "rgba(255, 255, 255, 0.14)")};
-  transition: border-color 0.15s, background 0.15s;
+  background: ${(p) =>
+    p.$selected ? "rgba(0, 239, 255, 0.08)" : "rgba(255,255,255,0.02)"};
+  border: 1px solid
+    ${(p) => (p.$selected ? Colours.NeonBlue : "rgba(255, 255, 255, 0.14)")};
+  transition:
+    border-color 0.15s,
+    background 0.15s;
 
   &:hover {
     border-color: ${Colours.NeonBlue};
@@ -480,12 +496,12 @@ const Card = styled.button<{ $selected: boolean; $warn?: boolean }>`
   }
 `;
 
-const Tag = styled.span<{ $warn?: boolean }>`
+const Tag = styled.span`
   font-family: ${mono};
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: ${(p) => (p.$warn ? "#FFB547" : Colours.NeonBlue)};
+  color: ${Colours.NeonBlue};
 `;
 
 const Tuning = styled.div`
@@ -554,11 +570,19 @@ export const PID_PRESETS: Array<{ name: string; kp: number; kd: number }> = [
   { name: "Sluggish", kp: 0.5, kd: 1.4 },
 ];
 
-export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBack, onDeploy }) => (
+export const ControlStep: React.FC<ControlStepProps> = ({
+  config,
+  onChange,
+  onBack,
+  onDeploy,
+}) => (
   <StepPanel>
     <Kicker>Step 02 / 03 · Autonomy</Kicker>
     <Title>Pick a controller</Title>
-    <Lede>Decide how the boat steers. Each of the five buoys is a project of mine.</Lede>
+    <Lede>
+      Decide how the boat steers on its mission to visit 5 buoys. Each of the
+      buoys will tell you more about a project of mine.
+    </Lede>
     <MissionBrief>
       <b>Mission:</b> 5 buoys · ≈150 m · cross-current
     </MissionBrief>
@@ -572,7 +596,7 @@ export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBa
           $selected={config.id === c.id}
           onClick={() => onChange({ ...config, id: c.id })}
         >
-          <Tag $warn={c.id === "bangbang"}>{c.tag}</Tag>
+          <Tag>{c.tag}</Tag>
           <h3>{c.name}</h3>
           <p>{c.blurb}</p>
         </Card>
@@ -588,7 +612,9 @@ export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBa
             max={5}
             step={0.1}
             value={config.kp}
-            onChange={(e) => onChange({ ...config, kp: Number(e.target.value) })}
+            onChange={(e) =>
+              onChange({ ...config, kp: Number(e.target.value) })
+            }
           />
           <output>{config.kp.toFixed(1)}</output>
         </SliderRow>
@@ -600,7 +626,9 @@ export const ControlStep: React.FC<ControlStepProps> = ({ config, onChange, onBa
             max={2}
             step={0.05}
             value={config.kd}
-            onChange={(e) => onChange({ ...config, kd: Number(e.target.value) })}
+            onChange={(e) =>
+              onChange({ ...config, kd: Number(e.target.value) })
+            }
           />
           <output>{config.kd.toFixed(2)}</output>
         </SliderRow>

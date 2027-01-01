@@ -639,20 +639,6 @@ export const CONTROLLERS: ControllerInfo[] = [
     blurb:
       "Points the bow at the next buoy. Tune the gains; the current pushes it off the line.",
   },
-  {
-    id: "pursuit",
-    name: "Pure pursuit",
-    tag: "Path tracking",
-    blurb:
-      "Chases a point just ahead on the planned line, steering in smooth arcs.",
-  },
-  {
-    id: "bangbang",
-    name: "Bang-bang",
-    tag: "Not recommended",
-    blurb:
-      "Full left or full right, nothing in between. Zig-zags. Fun to watch.",
-  },
 ];
 
 export const LINKS = {
@@ -686,6 +672,6 @@ export const DEATH = {
     text: "You tried to leave the map. Great Cthulhu, who waits at the edge of the world, rose from the deep and ate you.",
     retry: "Try again",
   },
-  revive: "Revive as an invincible ghost",
-  skip: "I'm tired of this game, take me to the home page",
+  revive: "Revive with invincibility",
+  skip: "Leave the game",
 };

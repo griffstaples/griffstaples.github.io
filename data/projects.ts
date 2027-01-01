@@ -627,14 +627,14 @@ export const PROJECTS: Project[] = [
     slug: "underwater-rov",
     title: "Underwater ROV — Sea Urchin Survey",
     shortTitle: "Underwater ROV",
-    status: "Fielded",
+    status: "Deployed",
     period: "Sept 2025",
     category: "field",
     metaLine: "UBC Marine Robotics Lab, with the Sc'ianew First Nation",
     teaser:
       "Assembled a BlueROV, tested it in the lab tank, and deployed it from a boat with the Sc'ianew First Nation for sea urchin population monitoring.",
     result:
-      "Fielded with the Sc'ianew First Nation for sea urchin monitoring.",
+      "Deployed with the Sc'ianew First Nation for sea urchin monitoring.",
     overview:
       "A survey vehicle only proves itself in the water, on the day, with partners counting on it. I assembled a Blue Robotics BlueROV, checked it out in the lab's test tank, and then deployed it from a boat in partnership with the Sc'ianew First Nation to support sea urchin population monitoring.",
     atAGlance: [

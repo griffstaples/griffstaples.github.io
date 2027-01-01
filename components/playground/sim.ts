@@ -1,5 +1,5 @@
 /**
- * A small differential-thrust surface-vehicle model plus the four
+ * A small differential-thrust surface-vehicle model plus the two
  * controllers the visitor can pick from. Pure TypeScript, no three.js, so
  * it can be reasoned about (and tested) on its own.
  *
@@ -141,49 +141,6 @@ const pidCommand = (s: BoatState, leg: Leg, cfg: ControllerConfig): Command => {
   return { surge, yaw };
 };
 
-export const PURSUIT_LOOKAHEAD = 6;
-
-const pursuitCommand = (s: BoatState, leg: Leg): Command => {
-  const sx = leg.to.x - leg.from.x;
-  const sz = leg.to.z - leg.from.z;
-  const len = Math.hypot(sx, sz) || 1;
-  const ux = sx / len;
-  const uz = sz / len;
-  const along = clamp(
-    (s.x - leg.from.x) * ux + (s.z - leg.from.z) * uz,
-    0,
-    len,
-  );
-  const reach = Math.min(along + PURSUIT_LOOKAHEAD, len);
-  const gx = leg.from.x + ux * reach;
-  const gz = leg.from.z + uz * reach;
-
-  const toGoalX = gx - s.x;
-  const toGoalZ = gz - s.z;
-  const ld = Math.max(Math.hypot(toGoalX, toGoalZ), 0.5);
-  const alpha = wrapAngle(Math.atan2(toGoalX, toGoalZ) - s.psi);
-
-  // Pure pursuit: the arc through the lookahead point has curvature
-  // 2·sin(alpha)/Ld, so the yaw rate we want is v·kappa.
-  const v = Math.max(s.u, 0.8);
-  const rDes = clamp((v * 2 * Math.sin(alpha)) / ld, -2, 2);
-  const feedForward = (rDes * BOAT.dragR) / BOAT.yawGain;
-  const yaw = clamp(feedForward + 1.4 * (rDes - s.r), -1, 1);
-
-  const dist = Math.hypot(leg.to.x - s.x, leg.to.z - s.z);
-  const surge = Math.abs(alpha) > Math.PI / 2 ? 0.15 : approachSurge(s, dist, 0.9);
-  return { surge, yaw };
-};
-
-const bangBangCommand = (s: BoatState, leg: Leg): Command => {
-  const dx = leg.to.x - s.x;
-  const dz = leg.to.z - s.z;
-  const dist = Math.hypot(dx, dz);
-  const e = wrapAngle(Math.atan2(dx, dz) - s.psi);
-  const yaw = Math.abs(e) > 0.05 ? Math.sign(e) : 0;
-  return { surge: dist < 5 ? 0.45 : 0.8, yaw };
-};
-
 // Touch joystick tuning. Keyboard input never goes through this.
 export const STICK = {
   yaw: 0.75, // full sideways ≈ 2.7 rad/s spin
@@ -230,13 +187,5 @@ export const autoCommand = (
     // On station: brake to a stop and damp out any rotation.
     return { surge: clamp(-0.15 * s.u, -0.5, 0), yaw: clamp(-0.8 * s.r, -1, 1) };
   }
-  switch (cfg.id) {
-    case "pursuit":
-      return pursuitCommand(s, leg);
-    case "bangbang":
-      return bangBangCommand(s, leg);
-    case "pid":
-    default:
-      return pidCommand(s, leg, cfg);
-  }
+  return pidCommand(s, leg, cfg);
 };

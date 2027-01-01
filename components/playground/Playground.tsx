@@ -185,6 +185,11 @@ const ExitLink = styled(Link)`
 
 // ───────────────────────── Landing ─────────────────────────
 
+// An even dim over the whole scene on the landing page, so the animation
+// reads as backdrop. Raise the alpha to push it further back.
+const LANDING_DIM =
+  "linear-gradient(rgba(4, 10, 12, 0.5), rgba(4, 10, 12, 0.5))";
+
 const LandingWrap = styled.div`
   position: absolute;
   z-index: 5;
@@ -193,22 +198,26 @@ const LandingWrap = styled.div`
   align-items: flex-end;
   padding: 0 18px 28px;
   pointer-events: none;
-  background: linear-gradient(
-    to top,
-    rgba(4, 10, 12, 0.92) 0%,
-    rgba(4, 10, 12, 0.6) 45%,
-    transparent 75%
-  );
+  background:
+    ${LANDING_DIM},
+    linear-gradient(
+      to top,
+      rgba(4, 10, 12, 0.92) 0%,
+      rgba(4, 10, 12, 0.6) 45%,
+      transparent 75%
+    );
 
   @media (min-width: ${Breakpoints.medium}) {
     align-items: center;
     padding: 0 6vw;
-    background: linear-gradient(
-      90deg,
-      rgba(4, 10, 12, 0.9) 0%,
-      rgba(4, 10, 12, 0.55) 40%,
-      transparent 70%
-    );
+    background:
+      ${LANDING_DIM},
+      linear-gradient(
+        90deg,
+        rgba(4, 10, 12, 0.9) 0%,
+        rgba(4, 10, 12, 0.55) 40%,
+        transparent 70%
+      );
   }
 `;
 
@@ -656,7 +665,7 @@ export const Playground: React.FC = () => {
 
       <TopBar>
         <Brand type="button" onClick={goLanding} aria-label="Back to the start">
-          GRIFFIN STAPLES <span>/ USV-01</span>
+          GRIFFIN STAPLES
         </Brand>
         {phase !== "landing" && (
           <Stepper>
@@ -665,21 +674,19 @@ export const Playground: React.FC = () => {
             <StepItem $state={stepState("run")}>03 Deploy</StepItem>
           </Stepper>
         )}
-        <ExitLink href={LINKS.site}>
-          {phase === "landing" ? "Skip to site →" : "Exit to site →"}
-        </ExitLink>
+        {phase !== "landing" && (
+          <ExitLink href={LINKS.site}>Exit to site →</ExitLink>
+        )}
       </TopBar>
 
       {phase === "landing" && (
         <>
           <LandingWrap>
             <LandingInner>
-              <Kicker>Generalist roboticist · Vancouver, BC</Kicker>
+              <Kicker>Robotics Engineer · Vancouver, BC</Kicker>
               <Name>Griffin Staples</Name>
               <Role>
-                I build robots end to end:{" "}
-                <em>CAD, power, firmware, autonomy and edge ML</em>, then take
-                them out on the water.
+                I build robots end to end and get them working in the field.
               </Role>
               <CtaRow>
                 <PlayButton
@@ -687,11 +694,9 @@ export const Playground: React.FC = () => {
                   onClick={startBuild}
                   disabled={!playable}
                 >
-                  ▶ Play the interactive simulator
+                  ▶ Play the game
                 </PlayButton>
-                <StraightLink href={LINKS.site}>
-                  See my full profile →
-                </StraightLink>
+                <StraightLink href={LINKS.site}>See my profile →</StraightLink>
               </CtaRow>
               <Fineprint>
                 {webglFailed
@@ -764,7 +769,11 @@ export const Playground: React.FC = () => {
       )}
 
       {phase === "complete" && stats && (
-        <MissionComplete stats={stats} onInvestigate={investigate} treasureFound={treasureFound} />
+        <MissionComplete
+          stats={stats}
+          onInvestigate={investigate}
+          treasureFound={treasureFound}
+        />
       )}
     </Stage>
   );
