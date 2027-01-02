@@ -3,6 +3,7 @@ import { Colours } from "styles/Colours";
 import { sourceCodePro } from "styles/Fonts";
 import { Breakpoints } from "styles/Breakpoints";
 import { useScrollToId } from "hooks/useScrollToId";
+import { ProfileLinks } from "components/home/about/ProfileLinks";
 
 /**
  * Top of the page: who I am, with a photo, before anything else.
@@ -54,42 +55,25 @@ const DescriptionText = styled.p`
   max-width: 64ch;
 `;
 
-const CtaRow = styled.div`
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
+const Links = styled(ProfileLinks)`
   margin-top: 26px;
 `;
 
-const CtaButtonBase = `
+// The project grid starts right below the intro, so this is a quiet
+// shortcut rather than a competing button.
+const SeeWorkLink = styled.button`
+  margin-top: 16px;
+  padding: 4px 0;
+  border: none;
+  background: none;
+  font-family: ${sourceCodePro.style.fontFamily};
   font-size: 13px;
   letter-spacing: 0.03em;
-  padding: 12px 20px;
-  border-radius: 2px;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: none;
-`;
-
-const PrimaryCta = styled.button`
-  ${CtaButtonBase}
-  font-family: ${sourceCodePro.style.fontFamily};
-  background: ${Colours.NeonBlue};
-  color: #06292d;
-  font-weight: 700;
+  color: ${Colours.TextMuted};
   cursor: pointer;
-`;
 
-const GhostCta = styled.a`
-  ${CtaButtonBase}
-  font-family: ${sourceCodePro.style.fontFamily};
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  color: #fff;
-
-  &:hover {
-    border-color: ${Colours.NeonBlue};
+  &:hover,
+  &:focus-visible {
     color: ${Colours.NeonBlue};
   }
 `;
@@ -125,21 +109,10 @@ export const IntroSection: React.FC = () => {
         roles in robotics and systems engineering. I&apos;m open to field work
         and getting my hands dirty!
       </DescriptionText>
-      <CtaRow>
-        <PrimaryCta type="button" onClick={() => scrollToId("project-title")}>
-          See the work →
-        </PrimaryCta>
-        <GhostCta href="/GriffinStaples_Resume.pdf" target="_blank">
-          Résumé
-        </GhostCta>
-        <GhostCta
-          href="https://github.com/griffstaples"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub
-        </GhostCta>
-      </CtaRow>
+      <Links />
+      <SeeWorkLink type="button" onClick={() => scrollToId("project-title")}>
+        See the work ↓
+      </SeeWorkLink>
     </Wrapper>
   );
 };

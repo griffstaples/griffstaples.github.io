@@ -63,7 +63,11 @@ export interface Project {
   // Case-study sections on the detail page.
   sections: ProjectBodySection[];
   stack: string[];
+  // Hero image at the top of the detail page.
   media: ProjectMedia;
+  // Optional image for the 4:3 project cards and list thumbnails, when
+  // the hero doesn't crop well to that shape. Falls back to `media`.
+  cardMedia?: ProjectMedia;
   links: ProjectLink[];
   // Highlighted on the homepage and at the top of /projects. Everything
   // else is listed in the collapsible archive on /projects.
@@ -531,11 +535,11 @@ export const PROJECTS: Project[] = [
     category: "field",
     metaLine: "UBC Marine Robotics Lab · 6-person team",
     teaser:
-      "A BlueBoat uncrewed surface vehicle fitted to stream live water-quality readings and take a sealed water sample on command. I built the deck that carries the payload.",
+      "A BlueBoat uncrewed surface vehicle fitted to stream live water-quality readings and take a sealed water sample on command. I built the structural deck and worked as the team's systems engineer, helping across the build and keeping requirements flowing between subteams.",
     result:
       "BlueBoat USV for live water-quality sensing and remote water sampling; field-tested at Spanish Banks.",
     overview:
-      "Water monitoring usually means fixed stations that can't move, or people in boats taking samples by hand. Our six-person team fitted a Blue Robotics BlueBoat with a flow-through system that does both jobs at once: it streams live salinity readings to the operator and the cloud, and fills a sealed 1 L water sample on command for lab analysis. We shaped the requirements around conversations with the Tsawwassen First Nation and Environment and Climate Change Canada. I built the structural deck, the reconfigurable platform every other subsystem bolts onto.",
+      "Water monitoring usually means fixed stations that can't move, or people in boats taking samples by hand. Our six-person team fitted a Blue Robotics BlueBoat with a flow-through system that does both jobs at once: it streams live salinity readings to the operator and the cloud, and fills a sealed 1 L water sample on command for lab analysis. We shaped the requirements around conversations with the Tsawwassen First Nation and Environment and Climate Change Canada. I built the structural deck, the reconfigurable platform every other subsystem bolts onto. I also acted as the team's systems engineer: I helped on each subsystem, from electrical and waterproofing to construction, and made sure the subteams were communicating their requirements to each other.",
     atAGlance: [
       { label: "Platform", value: "Blue Robotics BlueBoat USV" },
       { label: "Operation", value: "Remotely operated" },
@@ -543,7 +547,10 @@ export const PROJECTS: Project[] = [
         label: "Payload",
         value: "Flow-through salinity and flow sensing, 1 L water sampler",
       },
-      { label: "My role", value: "Built the structural deck" },
+      {
+        label: "My role",
+        value: "Systems engineer; built the structural deck",
+      },
       {
         label: "Team",
         value: "6 graduate students, supervised by Dr. Adrien Desjardins",
@@ -582,7 +589,15 @@ export const PROJECTS: Project[] = [
         ],
       },
       {
-        heading: "My contribution: the structural deck",
+        heading: "My role: systems engineer",
+        body: "I helped a little everywhere. Beyond building the structural deck (below), I worked on the electrical system, the waterproofing and the construction of the boat, and made sure each subteam knew what the others needed from it.",
+        bullets: [
+          "Kept requirements flowing between the deck, flow, sensing and controls subteams, so that space, power, mounting and waterproofing needs were agreed before parts were built.",
+          "Pitched in on the electrical system, waterproofing and construction wherever the build needed hands.",
+        ],
+      },
+      {
+        heading: "The structural deck",
         body: "The deck was the first system designed, before anyone knew exactly what would mount on it. It had to carry a 15 kg payload in rough water, sag less than 1 cm under a 30 kgf load, weigh under 1.5 kg, resist corrosion, and let the team move components around freely.",
         bullets: [
           "A pegboard layout: M4 holes on an 8 cm grid across a roughly 62 × 44.5 cm sheet, spaced to cost only about 5% of the deck's strength and stiffness.",
@@ -673,7 +688,10 @@ export const PROJECTS: Project[] = [
     ],
     stack: [
       "BlueBoat USV",
+      "Systems engineering",
       "Structural design",
+      "Electrical integration",
+      "Waterproofing",
       "ESP32",
       "Raspberry Pi",
       "Sensor integration",
@@ -699,15 +717,18 @@ export const PROJECTS: Project[] = [
     category: "field",
     metaLine: "UBC Marine Robotics Lab, with the Sc'ianew First Nation",
     teaser:
-      "Assembled a BlueROV, tested it in the lab tank, and deployed it from a boat with the Sc'ianew First Nation for sea urchin population monitoring.",
+      "Assembled a BlueROV, tested it in the lab tank, and deployed it from a boat. The purpose of this deployment was to evaluate the BlueROV's abilities as a platform for sea urchin population monitoring.",
     result:
       "Deployed with the Sc'ianew First Nation for sea urchin monitoring.",
     overview:
-      "A survey vehicle only proves itself in the water, on the day, with partners counting on it. I assembled a Blue Robotics BlueROV, checked it out in the lab's test tank, and then deployed it from a boat in partnership with the Sc'ianew First Nation to support sea urchin population monitoring.",
+      "As a first project in the UBC Marine Robotics Lab, I assembled a Blue Robotics BlueROV, validated it in the lab's test tank, and then deployed it from a boat in partnership with the Sc'ianew First Nation to evaluate its potential for sea urchin population monitoring.",
     atAGlance: [
       { label: "Platform", value: "Blue Robotics BlueROV (tethered)" },
       { label: "Partner", value: "Sc'ianew First Nation" },
-      { label: "Mission", value: "Sea urchin population monitoring" },
+      {
+        label: "Mission",
+        value: "Sea urchin population monitoring feasibility",
+      },
       {
         label: "Field certs",
         value:
@@ -754,7 +775,8 @@ export const PROJECTS: Project[] = [
         heading: "Field deployment",
         bullets: [
           "Deployed from a boat with the Sc'ianew First Nation to support sea urchin population monitoring.",
-          "TODO: Number of dives and what the survey produced.",
+          "Completed two dives.",
+          "The survey produced video of sea urchins under real-world lighting and with the motion of turbulent coastal water, to be used to train a YOLO model to detect and count urchins on a future deployment.",
         ],
         media: [
           {
@@ -809,7 +831,7 @@ export const PROJECTS: Project[] = [
     result:
       "Flight avionics for a 375 g single-bladed helicopter; successful test flight.",
     overview:
-      "A monocopter is a helicopter with a single blade, so the whole aircraft spins several times a second. There is no fixed front, and the only thing to control is the motor's throttle. At the Royal Military College of Canada I designed, programmed and built the flight avionics for a 375 g monocopter. The firmware tracks where the vehicle is pointing as it spins and steers it by pulsing the motor at the right moment in each rotation. A Bluetooth link let us watch it in real time. The project ended in a successful test flight.",
+      "A monocopter is a helicopter with a single blade, so the whole aircraft spins several times a second. There is no fixed front, and in the version that flew the only thing to control was the motor's throttle. At the Royal Military College of Canada I designed, programmed and built the flight avionics for a 375 g monocopter. The firmware tracks where the vehicle is pointing as it spins and steers it by pulsing the motor at the right moment in each rotation. A Bluetooth link let us watch it in real time. The project ended in a successful test flight.",
     atAGlance: [
       { label: "Vehicle", value: "375 g single-bladed helicopter" },
       { label: "Role", value: "Research Assistant (avionics)" },
@@ -818,6 +840,7 @@ export const PROJECTS: Project[] = [
         label: "Sensors",
         value: "MPU-9250 9-axis IMU (accelerometer, gyroscope, magnetometer)",
       },
+      { label: "Power", value: "3S LiPo, 12 A ESC driving a brushless motor" },
       { label: "Telemetry", value: "HC-05 Bluetooth to a laptop, about 40 Hz" },
       { label: "Outcome", value: "Successful test flight, August 2020" },
     ],
@@ -828,20 +851,39 @@ export const PROJECTS: Project[] = [
           "Wrote the flight firmware for an Arduino Nano and an MPU-9250 9-axis IMU, building on an open-source sensor driver.",
           "Calibrated the IMU at every start-up: a self-test against factory trim values, accelerometer and gyro bias removal, and the magnetometer's factory sensitivity plus offsets I measured by hand.",
           "Fused all nine axes with a Mahony filter into yaw, pitch and roll, with yaw corrected for local magnetic declination. The magnetometer heading tells the steering logic where the blade is in each rotation.",
+          "Wired the Nano to the IMU over I²C, the HC-05 over serial, a three-channel RC receiver, the ESC, a status LED and a calibration button. The diagram below is reconstructed from the firmware's pin map and photos of the build.",
         ],
         media: [
           {
-            type: "placeholder",
-            placeholderLabel:
-              "Diagram or photo: the avionics board and its sensors",
+            type: "image",
+            src: "/projects/monocopter/avionics-wiring.svg",
+            alt: "Wiring diagram: a 3S LiPo feeds the ESC, which drives the motor and likely supplies 5 V to the Arduino Nano. The Nano drives the ESC on D6, reads the MPU-9250 IMU over I2C on A4 and A5 with its interrupt on D2, talks to the HC-05 on D0 and D1, reads three RC receiver channels on A0 to A2, drives the flap servo on D9 and the status LED on D13, and reads the calibration button on D8.",
             width: 712,
-            height: 300,
+            height: 525,
+            caption:
+              "Avionics wiring, reconstructed from the firmware and photos",
+          },
+          {
+            type: "image",
+            src: "/projects/monocopter/avionics-bench.jpg",
+            alt: "The soldered avionics board with the Arduino Nano, MPU-9250 IMU, HC-05 module and status LED, wired to the ESC and RC receiver on a workbench",
+            width: 344,
+            height: 459,
+            caption: "Avionics, ESC and receiver on the bench",
+          },
+          {
+            type: "image",
+            src: "/projects/monocopter/avionics-bay.jpg",
+            alt: "The avionics bay of the finished monocopter, with the Nano, HC-05 module and LiPo battery packed into a foam body",
+            width: 344,
+            height: 258,
+            caption: "Avionics bay in the finished vehicle",
           },
         ],
       },
       {
         heading: "Steering something that spins",
-        body: "With one blade and one motor, thrust is the only control. To move in a direction, the firmware cuts thrust during a 60° slice of every rotation, so the average push over a rotation is uneven and carries the vehicle that way.",
+        body: "With one blade and one motor, thrust is the only control. To move in a direction, the firmware cuts thrust during a 60° slice of every rotation, so the average push over a rotation is uneven, causing the vehicle to move in the desired direction.",
         bullets: [
           "Turns the pilot's stick into a target direction, and cuts more thrust the further the stick is pushed.",
           "Predicts when the blade will reach the target heading from the current heading and gyro spin rate, starting 40 ms early to cover actuator lag.",
@@ -849,6 +891,19 @@ export const PROJECTS: Project[] = [
           "A button-driven routine at power-up records each stick's end points, so a transmitter can be calibrated in the field.",
           "Also wrote a Python keyboard controller that sends direction and throttle commands over Bluetooth every 100 ms.",
           "Drafted an automatic hover-hold loop, a PID controller on accelerometer moving averages using a small moving-average library I wrote. It wasn't enabled for the test flight.",
+          "After the flight, added a servo-driven flap on the wing. It deflects by up to 10°, scaled by how far the stick is pushed, during the same slice of each rotation, so the wing helps steer as well as the motor.",
+        ],
+        media: [
+          {
+            type: "video",
+            src: "/projects/monocopter/hand-spin-test.mp4",
+            poster: "/projects/monocopter/hand-spin-test-poster.jpg",
+            alt: "Griffin spinning the avionics by hand on the end of a rod, with the status LED lit",
+            width: 712,
+            height: 401,
+            caption: "Spinning the avionics by hand on a test rod",
+            loop: true,
+          },
         ],
       },
       {
@@ -861,10 +916,51 @@ export const PROJECTS: Project[] = [
         ],
       },
       {
-        heading: "Wind-tunnel testing",
-        bullets: [
-          "Automated wind-tunnel data acquisition with a custom script, saving 2 hours of labour per run and eliminating operator error.",
-          "Wrote a step-by-step procedure for pressure-sensitive paint (PSP) measurements on airfoils: camera filters, UV lighting, background, wind-off and wind-on images, and image processing with ImageMagick when the vendor's tool wasn't licensed.",
+        heading: "Cutting the weight",
+        body: "The first build carried its avionics on a breadboard. Its body and electronics weighed about 300 g, and the foam wing another 226 g. For the second version I soldered the avionics onto a 26 g perfboard and built a new wing, bringing the whole vehicle down to 375 g.",
+        media: [
+          {
+            type: "image",
+            src: "/projects/monocopter/v1-body-on-scale.jpg",
+            alt: "The first version's body, with breadboard avionics, ESC and battery, on a scale reading 302.2 g",
+            width: 344,
+            height: 459,
+            caption: "First version: body and electronics, 302 g",
+          },
+          {
+            type: "image",
+            src: "/projects/monocopter/v1-foam-wing-on-scale.jpg",
+            alt: "The first version's foam wing balanced on a scale reading 226.1 g",
+            width: 344,
+            height: 459,
+            caption: "First version: foam wing, 226 g",
+          },
+          {
+            type: "video",
+            src: "/projects/monocopter/v1-spin-up.mp4",
+            poster: "/projects/monocopter/v1-spin-up-poster.jpg",
+            alt: "The first version spinning up on the workshop floor",
+            width: 256,
+            height: 455,
+            caption: "First version spinning up",
+            loop: true,
+          },
+          {
+            type: "image",
+            src: "/projects/monocopter/v2-avionics-board-on-scale.jpg",
+            alt: "The soldered avionics board on a scale reading 25.8 g",
+            width: 344,
+            height: 459,
+            caption: "Soldered avionics board, 25.8 g",
+          },
+          {
+            type: "image",
+            src: "/projects/monocopter/v2-vehicle-on-scale.jpg",
+            alt: "The second version, with its new wing and foam body, on a scale reading 375.77 g",
+            width: 344,
+            height: 258,
+            caption: "Second version, complete: 375.8 g",
+          },
         ],
       },
     ],
@@ -1593,53 +1689,40 @@ export const PROJECTS: Project[] = [
   },
   {
     slug: "mda-microprep",
-    title: "MicroPREP Centrifuge Control Software",
-    shortTitle: "MicroPREP centrifuge (MDA)",
+    title: "MicroPREP",
+    shortTitle: "MicroPREP (MDA)",
     status: "Industry · Space hardware",
     period: "Jan – Sept 2021",
     category: "work",
     metaLine: "Junior Member of Technical Staff – Software Development · MDA",
     teaser:
-      "High-reliability control software and operator GUI for MDA's MicroPREP centrifuge, built for the International Space Station.",
+      "Software development at MDA on MicroPREP, a Canadian Space Agency project.",
     overview:
-      "MicroPREP is Canadian lab-on-a-chip technology from the National Research Council Canada and the Canadian Space Agency. It isolates DNA, proteins or rare cells from small blood samples (0.05–0.3 mL) by spinning them through microfluidic chips. The CSA contracted MDA to build a dedicated centrifuge so MicroPREP can run on the International Space Station. At MDA I developed the centrifuge's control software and the GUI used to operate it.",
+      "MicroPREP is Canadian lab-on-a-chip technology from the National Research Council Canada and the Canadian Space Agency. It isolates DNA, proteins or rare cells from small blood samples (0.05–0.3 mL) by spinning them through microfluidic chips. I worked on the MicroPREP project as a software developer at MDA. The project is public, but the details of my work on it are not, so this page stops here. The Canadian Space Agency's page below has more on the technology.",
     atAGlance: [
       {
         label: "Role",
         value: "Junior Member of Technical Staff – Software Development",
       },
-      {
-        label: "Hardware",
-        value: "Dedicated centrifuge for MicroPREP, built for the ISS",
-      },
-      { label: "Customer", value: "Canadian Space Agency" },
-      {
-        label: "Partners",
-        value: "NRC (MicroPREP chips), Starfish Medical (ISS adaptation)",
-      },
+      { label: "Company", value: "MDA" },
     ],
-    sections: [
-      {
-        heading: "Centrifuge control software",
-        bullets: [
-          "Developed high-reliability control software for the MicroPREP centrifuge.",
-          "Developed the GUI used to operate the centrifuge reliably.",
-        ],
-      },
-      {
-        heading: "Canadarm3",
-        bullets: [
-          "Supported the design of the ground and flight network architecture for Canadarm3 on the Lunar Gateway.",
-        ],
-      },
-    ],
-    stack: ["Control software", "GUI development", "Network architecture"],
+    sections: [],
+    stack: ["Software development"],
     media: {
-      type: "placeholder",
-      placeholderLabel:
-        "Photo of the MicroPREP centrifuge or its operator GUI (check MDA/CSA rules before publishing)",
-      width: 1200,
-      height: 750,
+      type: "image",
+      src: "/projects/mda-microprep/microprep-banner.jpg",
+      alt: "MicroPREP banner: Earth from orbit, a scientist loading a centrifuge, and a microfluidic chip",
+      width: 1180,
+      height: 331,
+      caption: "Credit: Canadian Space Agency",
+    },
+    cardMedia: {
+      type: "image",
+      src: "/projects/mda-microprep/microprep-lab-chip.jpg",
+      alt: "A gloved hand holding a MicroPREP lab-on-a-chip",
+      width: 787,
+      height: 627,
+      caption: "Credit: NRC",
     },
     links: [
       {
@@ -1652,6 +1735,110 @@ export const PROJECTS: Project[] = [
   },
 
   // ───────────────────────── Software side projects ─────────────────────────
+  {
+    slug: "polycognia",
+    title: "Polycognia",
+    status: "In progress",
+    period: "June 2026 – Present",
+    category: "software",
+    metaLine: "Self-directed",
+    teaser:
+      "A self-study app built around an oral exam: it asks open-ended questions, grades your answers, and keeps track of what you actually understand.",
+    overview:
+      "It's easy to read about a topic and feel like you understand it. Having to explain it out loud is a better test. Polycognia is a learning app I built around that idea. You tell it what you want to learn and it drafts a curriculum, teaches you each topic, then examines you the way an oral exam would. Your answers build a model of what you know and where your gaps are, and that model decides what to ask next.",
+    atAGlance: [
+      { label: "Purpose", value: "Self-study, tested by oral exam" },
+      { label: "Answers", value: "Spoken or typed, never multiple choice" },
+      { label: "Graded on", value: "Accuracy, depth and clarity" },
+      { label: "Backend", value: "Python, FastAPI, SQLite" },
+      { label: "Frontend", value: "React, TypeScript, Tailwind CSS" },
+      {
+        label: "AI",
+        value: "OpenAI API, or Claude through an MCP connector",
+      },
+    ],
+    sections: [
+      {
+        heading: "The oral exam",
+        body: "Each question is open-ended and meant to be answered in a minute or two of talking. The examiner can ask up to two follow-ups when an answer is vague or sounds right without showing why.",
+        bullets: [
+          "Exams cover one topic, a whole curriculum, or whatever is due for review.",
+          "Spoken answers are transcribed, and the grader is told to ignore filler words and transcription errors.",
+          "Each grade comes with specific feedback, an example of a strong answer and the gaps to work on.",
+          "Longer calculations, derivations and essays are left to optional homework.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/polycognia/exam-grade.png",
+            alt: "A graded exam answer with scores for accuracy, depth and clarity, followed by feedback, a strong answer and a gap to work on",
+            width: 560,
+            height: 499,
+            caption: "A graded answer (sample data)",
+          },
+        ],
+      },
+      {
+        heading: "Modelling what you know",
+        body: "Every graded answer updates a record for the concept it tested: how well you understood it, what you got right and what you missed.",
+        bullets: [
+          "Mastery fades over time on a half-life curve. Good answers lengthen the half-life and poor ones reset it, which sets when each concept is due for review.",
+          "Topics from different curricula can share a concept, so progress in one carries over to another.",
+          "Concepts that are due or weak come up first in the next exam.",
+        ],
+        media: [
+          {
+            type: "image",
+            src: "/projects/polycognia/knowledge-model.png",
+            alt: "The Knowledge page, listing concepts by mastery with what the learner understands, their gaps and which are due for review",
+            width: 712,
+            height: 473,
+            caption: "The knowledge model (sample data)",
+          },
+        ],
+      },
+      {
+        heading: "Chat, and Claude as the examiner",
+        bullets: [
+          "The home screen is a chat that can see your curricula and progress. It can suggest what to study, teach a topic or quiz you, and it saves any answers it grades.",
+          "An MCP server lets the Claude app run the exam instead, using the same question and grading rules and saving to the same knowledge model.",
+        ],
+      },
+    ],
+    stack: [
+      "Python",
+      "FastAPI",
+      "SQLite",
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "LLMs",
+      "MCP",
+    ],
+    media: {
+      type: "image",
+      src: "/projects/polycognia/oral-exam.png",
+      alt: "An oral exam in Polycognia: the examiner's question about TCP, a typed answer and a follow-up question",
+      width: 712,
+      height: 436,
+      caption: "An oral exam in progress (sample data)",
+    },
+    cardMedia: {
+      type: "image",
+      src: "/projects/polycognia/polycognia-logo.svg",
+      alt: "Polycognia logo",
+      width: 240,
+      height: 240,
+    },
+    links: [
+      {
+        label: "View on GitHub",
+        href: "https://github.com/griffstaples/MindMapper",
+        external: true,
+      },
+    ],
+    featured: false,
+  },
   {
     slug: "comment-explorer",
     title: "Comment Explorer",

@@ -30,7 +30,7 @@ export const ProjectThumbnail: React.FC<Props> = ({
   size = 56,
   className,
 }) => {
-  const { media } = project;
+  const media = project.cardMedia ?? project.media;
   const src =
     media.type === "image"
       ? media.src

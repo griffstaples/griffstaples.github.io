@@ -243,18 +243,37 @@ const SeeAllRow = styled.div`
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 8px 28px;
-  padding-top: 32px;
+  gap: 12px 16px;
+  padding-top: 40px;
 `;
 
-const SeeAllLink = styled(Link)`
+// Same look as the intro's call-to-action buttons: "All projects" is the
+// main action (neon outline), the archive is the secondary one (ghost).
+const SeeAllLink = styled(Link)<{ $primary?: boolean }>`
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 20px;
+  border-radius: 2px;
+  border: 1px solid
+    ${(props) => (props.$primary ? Colours.NeonBlue : "rgba(255, 255, 255, 0.4)")};
+  background-color: ${(props) =>
+    props.$primary ? "rgba(0, 239, 255, 0.08)" : "transparent"};
+  color: ${(props) => (props.$primary ? Colours.NeonBlue : Colours.TextRegular)};
   font-family: ${sourceCodePro.style.fontFamily};
   font-size: 13px;
-  color: ${Colours.TextMuted};
+  font-weight: ${(props) => (props.$primary ? 700 : 400)};
+  letter-spacing: 0.03em;
   text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease;
 
-  &:hover {
-    color: ${Colours.NeonBlue};
+  &:hover,
+  &:focus-visible {
+    border-color: ${Colours.NeonBlue};
+    color: ${(props) => (props.$primary ? "#06292d" : Colours.NeonBlue)};
+    background-color: ${(props) =>
+      props.$primary ? Colours.NeonBlue : "transparent"};
   }
 `;
 
@@ -263,7 +282,7 @@ const ProjectCard: React.FC<{ project: Project; lead?: boolean }> = ({
   lead,
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
-  const { media } = project;
+  const media = project.cardMedia ?? project.media;
   const isVideo = media.type === "video" && !!media.src;
 
   // "MASc thesis · In progress" → badge on the photo + "MASc thesis" below.
@@ -347,7 +366,9 @@ const ProjectsSection: React.FC = () => {
         ))}
       </Grid>
       <SeeAllRow>
-        <SeeAllLink href="/projects">All projects →</SeeAllLink>
+        <SeeAllLink href="/projects" $primary>
+          View all projects →
+        </SeeAllLink>
         <SeeAllLink href="/projects#archive">
           Archive · {archivedCount} more →
         </SeeAllLink>

@@ -67,21 +67,32 @@ const GroupLabel = styled.h2`
   margin: 0 0 12px;
 `;
 
+// Phones: date and status sit under the teaser. Wider screens: they move
+// to a right-hand column.
 const RowRight = styled.div`
+  grid-area: meta;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 4px;
-  flex-shrink: 0;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+
+  @media (min-width: ${Breakpoints.medium}) {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 4px;
+  }
 `;
 
 const CATEGORY_ORDER: ProjectCategory[] = ["field", "research", "work", "software"];
 
 const Row = styled(Link)`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "thumb main"
+    "thumb meta";
+  align-items: start;
+  gap: 8px 14px;
   padding: 20px 0;
   border-top: 1px solid ${Colours.GunMetalBlue};
   text-decoration: none;
@@ -95,17 +106,21 @@ const Row = styled(Link)`
   &:hover {
     opacity: 0.72;
   }
+
+  @media (min-width: ${Breakpoints.medium}) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "thumb main meta";
+    align-items: center;
+    column-gap: 16px;
+  }
 `;
 
-const RowMain = styled.div`
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  flex: 1;
+const RowThumb = styled(ProjectThumbnail)`
+  grid-area: thumb;
 `;
 
 const RowLeft = styled.div`
+  grid-area: main;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -128,7 +143,10 @@ const RowStatus = styled.div`
   font-family: ${sourceCodePro.style.fontFamily};
   font-size: 11px;
   color: ${Colours.TextDim};
-  white-space: nowrap;
+
+  @media (min-width: ${Breakpoints.medium}) {
+    white-space: nowrap;
+  }
 `;
 
 const Archive = styled.details`
@@ -138,41 +156,72 @@ const Archive = styled.details`
   &[open] > summary .chevron {
     transform: rotate(90deg);
   }
+
+  &[open] > summary .archive-action::after {
+    content: "Hide";
+  }
 `;
 
+// A full-width ghost button, so the archive reads as something to open
+// rather than as a divider.
 const ArchiveSummary = styled.summary`
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 6px 10px;
+  column-gap: 12px;
   cursor: pointer;
   list-style: none;
-  padding: 16px 0;
-  border-top: 1px solid ${Colours.GunMetalBlue};
-  border-bottom: 1px solid ${Colours.GunMetalBlue};
+  padding: 16px 20px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 2px;
   margin-bottom: 32px;
   font-family: ${sourceCodePro.style.fontFamily};
-  font-size: 13px;
-  letter-spacing: 0.04em;
-  color: ${Colours.TextMuted};
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  color: ${Colours.TextRegular};
+  transition: border-color 0.15s ease, color 0.15s ease;
 
   &::-webkit-details-marker {
     display: none;
   }
 
-  &:hover {
+  &:hover,
+  &:focus-visible {
+    border-color: ${Colours.NeonBlue};
     color: ${Colours.NeonBlue};
   }
 `;
 
 const Chevron = styled.span.attrs({ className: "chevron" })`
   display: inline-block;
+  color: ${Colours.NeonBlue};
+  font-weight: 700;
   transition: transform 0.15s ease;
 `;
 
+const ArchiveText = styled.span`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+`;
+
+const ArchiveTitle = styled.span`
+  font-weight: 700;
+`;
+
 const ArchiveNote = styled.span`
-  color: ${Colours.TextDim};
+  color: ${Colours.TextMuted};
   font-size: 12px;
+`;
+
+const ArchiveAction = styled.span.attrs({ className: "archive-action" })`
+  font-size: 12px;
+  color: ${Colours.NeonBlue};
+
+  &::after {
+    content: "Show";
+  }
 `;
 
 const ProjectGroups: React.FC<{ projects: Project[] }> = ({ projects }) => (
@@ -186,13 +235,11 @@ const ProjectGroups: React.FC<{ projects: Project[] }> = ({ projects }) => (
           <List>
             {group.map((project) => (
               <Row key={project.slug} href={`/projects/${project.slug}`}>
-                <RowMain>
-                  <ProjectThumbnail project={project} />
-                  <RowLeft>
-                    <RowTitle>{project.title}</RowTitle>
-                    <RowTeaser>{project.teaser}</RowTeaser>
-                  </RowLeft>
-                </RowMain>
+                <RowThumb project={project} />
+                <RowLeft>
+                  <RowTitle>{project.title}</RowTitle>
+                  <RowTeaser>{project.teaser}</RowTeaser>
+                </RowLeft>
                 <RowRight>
                   {project.period && <RowStatus>{project.period}</RowStatus>}
                   <RowStatus>{project.status}</RowStatus>
@@ -238,8 +285,11 @@ export default function ProjectsIndex() {
             <Archive id="archive" ref={archiveRef}>
               <ArchiveSummary>
                 <Chevron>›</Chevron>
-                <span>Archive · {archived.length} more projects</span>
-                <ArchiveNote>older work, side projects and software roles</ArchiveNote>
+                <ArchiveText>
+                  <ArchiveTitle>Archive · {archived.length} more projects</ArchiveTitle>
+                  <ArchiveNote>older work, side projects and software roles</ArchiveNote>
+                </ArchiveText>
+                <ArchiveAction aria-hidden="true" />
               </ArchiveSummary>
               <ProjectGroups projects={archived} />
             </Archive>

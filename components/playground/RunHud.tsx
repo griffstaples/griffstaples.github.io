@@ -965,7 +965,8 @@ const PadOnly = styled.div`
 
 const STICK_R = 62;
 const KNOB_R = 26;
-const STICK_MAX = STICK_R - KNOB_R / 2;
+// Furthest the knob's centre may travel: its edge stops just inside the rim.
+const STICK_MAX = STICK_R - KNOB_R - 2;
 const STICK_BOTTOM = 70;
 // Extra touch margin around the rim, so a thumb that lands a little off the
 // stick still grabs it.
@@ -973,8 +974,8 @@ const STICK_PAD = 28;
 const ZONE = (STICK_R + STICK_PAD) * 2;
 
 // The touch area: a square around the stick, which stays fixed at the bottom
-// centre. Once grabbed, the drag is tracked anywhere on screen (pointer
-// capture) and the knob is held inside the rim.
+// centre and never follows the thumb. Once grabbed, the drag is tracked
+// anywhere on screen (pointer capture) and the knob is held inside the rim.
 const StickZone = styled.div`
   display: none;
 
@@ -1084,6 +1085,9 @@ const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({
 }) => {
   const zoneRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<number | null>(null);
+  // The stick's centre on screen, measured when the drag starts so the
+  // geometry can't drift mid-drag.
+  const centre = useRef({ x: 0, y: 0 });
   const [knob, setKnob] = useState<{ x: number; y: number } | null>(null);
   const changeRef = useRef(onChange);
 
@@ -1093,15 +1097,33 @@ const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({
   // If the stick disappears mid-drag (a card opens), let go of the throttle.
   useEffect(() => () => changeRef.current(RELEASED), []);
 
-  // Offset of the pointer from the stick's centre.
-  const offset = (e: React.PointerEvent) => {
-    const r = zoneRef.current?.getBoundingClientRect();
-    if (!r) return { x: 0, y: 0 };
-    return {
-      x: e.clientX - (r.left + r.width / 2),
-      y: e.clientY - (r.top + r.height / 2),
+  // Stop the browser scrolling, bouncing or zooming the page under a drag.
+  // touch-action alone isn't enough on iOS Safari, where an overscroll
+  // bounce drags the whole HUD (stick included) along with the thumb.
+  useEffect(() => {
+    const zone = zoneRef.current;
+    if (!zone) return;
+    const block = (e: TouchEvent) => e.preventDefault();
+    zone.addEventListener("touchstart", block, { passive: false });
+    zone.addEventListener("touchmove", block, { passive: false });
+    const root = document.documentElement;
+    const prevRoot = root.style.overscrollBehavior;
+    const prevBody = document.body.style.overscrollBehavior;
+    root.style.overscrollBehavior = "none";
+    document.body.style.overscrollBehavior = "none";
+    return () => {
+      zone.removeEventListener("touchstart", block);
+      zone.removeEventListener("touchmove", block);
+      root.style.overscrollBehavior = prevRoot;
+      document.body.style.overscrollBehavior = prevBody;
     };
-  };
+  }, []);
+
+  // Offset of the pointer from the stick's centre.
+  const offset = (e: React.PointerEvent) => ({
+    x: e.clientX - centre.current.x,
+    y: e.clientY - centre.current.y,
+  });
 
   const send = (dx: number, dy: number) => {
     const shape = (v: number) =>
@@ -1142,6 +1164,8 @@ const Joystick: React.FC<{ onChange: (i: TeleopInput) => void }> = ({
         if (pointer.current !== null) return;
         e.preventDefault();
         pointer.current = e.pointerId;
+        const r = e.currentTarget.getBoundingClientRect();
+        centre.current = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
         e.currentTarget.setPointerCapture(e.pointerId);
         move(offset(e));
       }}
